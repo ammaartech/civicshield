@@ -1,8 +1,56 @@
 # CivicShield
 
-AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru (BNMIT Cloud Computing mini project).
+**AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru.** BNMIT Cloud Computing mini project.
 
-Status: **Phase 4 (API + dashboard) done**. Deployed on AWS: `CivicShield-Data`, `CivicShield-ML` (XGBoost on SageMaker **Serverless**), `CivicShield-Pipeline` (IoT Core, Step Functions Express, Scheduler, SNS) and `CivicShield-Api` (HTTP API). The React dashboard runs locally with `py tasks.py web-dev` and is hosted on **Vercel** (see *Dashboard hosting*). `CLAUDE.md` is the build spec.
+Every 15 minutes (or on demand) CivicShield gathers rainfall and simulated ward sensor readings, then:
+1. predicts each of 30 wards' **flood probability** with an XGBoost model on **SageMaker Serverless Inference**;
+2. reroutes emergency travel around flooded wards (Dijkstra over the ward road graph) to find each ward's **nearest *open* hospital and ETA**;
+3. stores the results, emails **state-change alerts**, and shows everything on a live map dashboard.
+
+It runs entirely on serverless AWS in `ap-south-1`, costs **$0 when idle**, and is fully reproducible (`make deploy`) and destroyable (`make destroy`).
+
+![Architecture](docs/architecture.png)
+
+> Synthetic, academic demo: the model is trained on physics-inspired synthetic data and the hospitals are fictional. It is not an official warning system. See `docs/report_notes.md`.
+
+## AWS services, and why the cheaper option
+
+| Need | Used | Rejected (cost trap) | Why |
+|---|---|---|---|
+| Sensor ingest | **AWS IoT Core** rule → Lambda | Kinesis Data Streams / Firehose | Kinesis bills per shard-hour (~USD 12/month per shard in ap-south-1, even idle). IoT Core bills per message, a fraction of a cent here. |
+| Orchestration | **Step Functions Express** | Step Functions Standard | Express bills per request and duration (~USD 0.000001 per cycle). Standard bills per state transition, ~25× more for this 7-state flow. |
+| Inference | **SageMaker Serverless Inference** (1024 MB, max concurrency 2) | Real-time endpoint (instance-backed) | The smallest real-time instance runs 24/7 (~USD 45+/month). Serverless bills only for inference time: idle costs nothing, one batched call per cycle. |
+| Training | Local XGBoost (same script runs as a SageMaker script-mode job) | SageMaker Studio / notebook instances | Notebooks bill while left open. The account's SageMaker training quota is 0, so the launcher checks the quota and falls back to local training. |
+| Storage | **DynamoDB** on-demand + TTL, **S3** (lifecycle: raw/ expires after 14 days) | RDS / Aurora / Redshift / OpenSearch | Databases bill per hour even idle. 30 wards × 96 cycles/day fits DynamoDB on-demand at about $0. |
+| ETL | **Lambda** | Glue / EMR | Glue bills per DPU-hour with a 1-minute minimum. Feature-building 30 rows takes ~100 ms in Lambda. |
+| API | **API Gateway HTTP API** + 1 Lambda | REST API | HTTP API is ~70% cheaper (USD 1.00 vs 3.50 per million) and has everything used here: throttling and Lambda proxy. |
+| Networking | No VPC (public serverless endpoints with IAM) | NAT Gateway, VPC Lambdas, Elastic IPs | A NAT Gateway alone is ~USD 40/month in ap-south-1, idle or not. |
+| Alerts | **SNS email** | SNS SMS | SMS in India needs DLT registration and is paid per message. |
+| Compute | **Lambda arm64**, 256 MB (measured peak 91–107 MB) | EC2, ECS/EKS, load balancers | Graviton is ~20% cheaper per GB-second. Everything here is event-driven. |
+| Config & secrets | **SSM Parameter Store** (Standard tier) | Secrets Manager | Standard parameters are free. Secrets Manager is USD 0.40 per secret per month. |
+| Observability | **CloudWatch** logs (7-day retention everywhere), 1 dashboard, 2 alarms | X-Ray, long log retention | Retention bounds log storage. 3 dashboards and 10 alarms are free. Powertools EMF metrics need no PutMetricData calls. |
+| Dashboard hosting | **Vercel** (static build, proxies `/api/*` to the HTTP API). CloudFront + private S3 is written, waiting on account verification | n/a | CloudFront needs AWS account verification on this new account (see *Dashboard hosting*). |
+
+Measured cost so far: Cost Explorer shows **under USD 0.01** for everything except an unrelated, since-deleted Aurora cluster (~USD 0.73). Billing data lags up to 24 h, so re-check with `make cost`.
+
+## Quick start (fresh clone)
+```sh
+make setup                       # Windows: py tasks.py setup   (venv + deps + secret-scan hook)
+make preflight                   # identity, budget, CDK bootstrap, tools
+make deploy                      # every AWS stack + static data + model upload + demo key
+make subscribe ARGS=you@example.com   # then click the confirmation email
+make web-dev                     # dashboard on http://localhost:5173 (live data)
+make demo-on                     # optional: 15-minute schedule (turn off with demo-off)
+```
+Run a scenario from the terminal: `make simulate ARGS=cloudburst && make cycle`. The live demo walkthrough is in [docs/demo_script.md](docs/demo_script.md).
+
+## Teardown
+```sh
+make destroy            # type "destroy": empties buckets, cdk destroy on every stack, deletes the demo key
+make teardown-check     # lists anything still tagged project=civicshield or named civicshield*
+make destroy ARGS="--bootstrap"   # also removes the CDKToolkit bootstrap stack
+```
+The Vercel project is outside AWS: delete it in the Vercel dashboard (Project → Settings → Delete).
 
 ## Getting started
 
@@ -42,6 +90,11 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | CloudFront hosting (only after AWS account verification) | `py tasks.py deploy-web` | `make deploy-web` |
 | deploy every AWS stack from a fresh clone | `py tasks.py deploy` | `make deploy` |
 | print the API URL | `py tasks.py url` | `make url` |
+| deploy the CloudWatch dashboard + alarms | `py tasks.py deploy-monitoring` | `make deploy-monitoring` |
+| redraw `docs/architecture.png` | `py tasks.py diagram` | `make diagram` |
+| regenerate the dashboard's ward shapes | `py tasks.py build-cells` | `make build-cells` |
+| **delete everything** (asks for confirmation) | `py tasks.py destroy` | `make destroy` |
+| list leftovers after teardown | `py tasks.py teardown-check` | `make teardown-check` |
 
 You never need to activate the venv: `tasks.py` always uses `.venv` directly. Extra arguments after the task name are passed to the underlying script (`make` users pass them as `ARGS="..."`).
 
@@ -97,6 +150,12 @@ There are no physical sensors. Two software stand-ins publish the same readings 
 - **Laptop device** (`sim` task, optional): a real MQTT client using mutual TLS on port 8883 with the thing's X.509 certificate. `sim-setup` creates the private key locally (gitignored, never uploaded) and a CSR (`simulator/device.csr`, public, committed). The pipeline stack issues the certificate from that CSR, so the certificate stays under IaC. Other teammates can use the cloud publisher, or run `sim-setup` themselves.
 
 Scenarios: `clear`, `moderate`, `heavy`, `cloudburst`. A cloudburst is local: by default it hits the south-east cell (Bellandur, Varthur, HSR, Koramangala, BTM, Marathahalli, Sarjapur Road, Mahadevapura), and the rest of the city gets moderate rain. Readings older than 30 minutes are ignored, so send `clear` to reset the map.
+
+## Quality
+- `make test`: pytest + moto (no AWS calls), **121 tests, 95% coverage** of `src/`, with an 80% floor enforced.
+- `make lint`: ruff + black.
+- `make synth`: CDK synth with **cdk-nag (AwsSolutions)** on every stack. Every remaining finding has a written reason in `infra/stacks/nag.py`, and a test fails on any new one.
+- Least-privilege IAM: one role per function, scoped to exact ARNs. The only `*` resources are actions AWS requires on `*` (documented in `nag.py`).
 
 ## Continuous integration
 `.github/workflows/ci.yml` runs setup, lint and tests on Windows (with and without uv) and Linux on every push to `main` and every pull request. It uses no AWS credentials.

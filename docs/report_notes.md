@@ -1,7 +1,16 @@
 # CivicShield: notes for the project report
 
-> Working notes, filled in phase by phase. Phase 6 turns them into the final report sections
-> (problem, architecture, ML method, cost optimisation, results, limitations, future work).
+Source material for the report: problem, architecture, ML method, pipeline, API and dashboard, cost optimisation, hardening, results, limitations, future work. All numbers were measured on the live deployment (AWS ap-south-1, November 2026).
+
+## Problem
+
+Bengaluru floods almost every monsoon: Bellandur and Varthur lakes, the Silk Board / HSR / BTM belt, Koramangala, Mahadevapura, Hebbal. Encroached lakebeds, choked storm drains and cloudbursts of 100+ mm in a few hours cause it. Flood maps answer *"where is water?"*. Emergency services also need *"who can still reach a hospital, which one, and how long will it take?"* A flooded ward can trap its residents, a flooded hospital stops being a destination, and ambulances must detour around waterlogged roads.
+
+**Goal:** a cloud system that, every 15 minutes, predicts flood probability per ward from live weather and sensor data, recomputes emergency healthcare accessibility (nearest *open* hospital and ETA under flooding), and alerts responders only when the situation changes. It must cost almost nothing when idle.
+
+## Architecture (summary)
+
+See `docs/architecture.png` and the README's service table. Ingest: IoT Core → Lambda → S3. Predict: EventBridge Scheduler → Step Functions Express (5 Lambdas + SageMaker Serverless). Store: S3 + DynamoDB. Serve: HTTP API + Lambda, a React dashboard, SNS email. Observe: CloudWatch. Every resource is defined in AWS CDK (Python), in 5 stacks: Data, ML, Pipeline, Api, Monitoring.
 
 ## ML method
 
@@ -148,3 +157,64 @@ Security and limits:
 - Polls every 30 s. Bundle size: 98 KB of JS gzipped, plus self-hosted Latin fonts.
 
 **Hosting decision.** The plan was a private S3 bucket + CloudFront (OAC). CloudFront refused: *"Your account must be verified before you can add new CloudFront resources"*, an AWS-side restriction on new accounts. Under the project's rule of not working around account restrictions, the dashboard is hosted on Vercel's free tier, which serves the static build and proxies `/api/*` to API Gateway. Every backend component stays on AWS. The CloudFront stack is written and unit-tested, and becomes a one-command switch (`deploy-web`) once AWS verifies the account.
+
+## Cost optimisation
+
+Design rule: **nothing bills per hour while idle.** Every component is request-priced.
+
+| Decision | Instead of | Saving (approx., ap-south-1) |
+|---|---|---|
+| IoT Core rule → Lambda | Kinesis Data Streams | ~USD 12/month per idle shard |
+| Step Functions **Express** | Standard workflows | ~25× cheaper for a 7-state, 15-minute cycle |
+| SageMaker **Serverless** Inference, 1024 MB (benchmarked vs 2048) | Real-time endpoint | ~USD 45+/month for the smallest always-on instance |
+| One batched model call per cycle (30 rows) | 30 calls | 30× fewer invocations |
+| DynamoDB on-demand + TTL, `LATEST#` items instead of a GSI | RDS/Aurora; a GSI | No idle DB hours; a GSI would double write cost |
+| Lambda instead of Glue | Glue jobs | Glue's DPU-minute minimums |
+| HTTP API | REST API | ~70% per request |
+| No VPC | NAT Gateway | ~USD 40/month |
+| arm64 Lambdas, 256 MB (measured peak 91–107 MB) | x86 | ~20% per GB-s |
+| 7-day retention on every log group; S3 raw/ expires after 14 days | Never-expiring logs | Bounded storage |
+| Scheduler disabled outside demo week | Always on | 96 cycles/day only when wanted |
+| SSM Standard parameters | Secrets Manager | USD 0.40 per secret per month |
+
+**Measured cost:** CivicShield resources so far cost **< USD 0.01** (Cost Explorer, credits excluded; billing data lags up to 24 h, so re-run `make cost` before the report). The account's month-to-date total of ~USD 0.73 is entirely an unrelated, since-deleted Aurora cluster. At demo-week load (96 cycles/day), the estimate is a few cents a week, dominated by Step Functions logs and SageMaker inference seconds, which mostly fall inside the free tier.
+
+Cost allocation tags (`project/env/owner`) are applied to every resource, but AWS kept refusing to activate them ("tag keys not found") during the build, because tags only become activatable once they appear in billing data. `scripts/cost_report.py` therefore also shows the whole-account view.
+
+## Hardening (Phase 5)
+
+- **Tests:** 121 pytest tests with moto (no AWS calls). **95% line coverage** of `src/`, and the test task fails below 80%. They cover thresholds, features, Dijkstra, alert state changes, every Lambda handler, every API route (including validation and the demo-key guard), stack properties, and model parity with the fallback evaluator.
+- **cdk-nag (AwsSolutions):** runs on every synth. The first run produced 47 findings in 8 rule types. None was a real hole; each is suppressed with a written reason in `infra/stacks/nag.py`. Examples: the only `*` IAM resources are actions AWS allows only on `*`; X-Ray is off by design; PITR isn't needed for regenerated data. A test fails on any new finding.
+- **Monitoring:** CloudWatch dashboard *CivicShield* covering cycles, model latency and cold starts, SageMaker invocations, flood impact, IoT ingest, API and Lambda errors and duration. Two alarms email the alert topic: *cycle failed* and *model fallback used*.
+- **Right-sizing:** CloudWatch Logs Insights over every function's `REPORT` lines showed peak memory of 91–107 MB of 256 MB and warm durations of 0.2–1.4 s, mostly network I/O. Dropping to 128 MB would leave only about 20% headroom and halve the CPU, for a saving of fractions of a cent inside the free tier, so 256 MB stays.
+
+## Results (live)
+
+| Scenario | Outcome |
+|---|---|
+| Real Bengaluru weather (dry, November) | 30/30 wards LOW, 0 alerts |
+| Simulated cloudburst over the south-east cell | 8 wards SEVERE (P ≈ 0.97–0.99), 2 hospitals offline, 8 wards cut off, rerouted ETAs (Hennur: 13.8 → 19 min via Indiranagar), 1 digest email with 16 changes |
+| Repeat cycle, same state | 0 alerts (state-change logic) |
+| Reset to clear | City back to LOW, recovery email |
+| Warm cycle end to end | ~3 s; model call 89 ms |
+| Endpoint cold start | model call 11.5 s; cycle 13–20 s (inside the 60 s budget) |
+| Model (test set) | AUC 0.936 (Bayes ceiling 0.938), recall 0.889 at threshold 0.15 |
+
+## Limitations
+
+- **Synthetic training data and approximate geography.** The labels come from a hand-set physics rule, ward centroids and attributes are approximate, ward shapes are Voronoi cells, and hospitals are fictional. The model learns the simulator, not real Bengaluru floods.
+- **Simulated sensors.** There's no field hardware. Dry real weather means visible floods come only from simulated readings.
+- **Static road graph.** Travel times assume 20 km/h with no live traffic, and flooding is modelled per ward rather than per road segment.
+- **Training locally:** the account's SageMaker training quota is 0. The launcher is quota-aware and ready.
+- **Dashboard hosting:** CloudFront needs account verification, so it is hosted on Vercel for now.
+- **Security for a demo:** read routes are public, and the demo key is a shared secret, not per-user auth.
+- **At-least-once alerts:** a retry after a partial failure can repeat an email, a deliberate trade-off against missing a warning.
+
+## Future work
+
+- Real data: IMD and KSNDMC rain gauges, BBMP flood-complaint labels, SMAP soil moisture. Retrain monthly with a SageMaker training job once the quota is raised.
+- Road-segment flooding (OpenStreetMap road network, SRTM elevation) and live traffic for ETAs.
+- Hospital capacity (beds, ICU) and load-balancing patients across hospitals, not just nearest-open.
+- Multi-channel alerts: SMS after DLT registration, WhatsApp, and a per-ward subscription choice.
+- Cognito sign-in for operators instead of a shared key. WAF once the budget allows.
+- Move hosting to CloudFront + private S3 (already written) after AWS verifies the account.

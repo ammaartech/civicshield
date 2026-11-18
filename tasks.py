@@ -412,6 +412,26 @@ def task_deploy_monitoring() -> None:
     _cdk("deploy", MONITORING_STACK, "--require-approval", "never", *_extra_args())
 
 
+def task_destroy() -> None:
+    """DELETE everything (asks to type "destroy"): destroy [--yes] [--bootstrap]."""
+    run(need_venv(), str(ROOT / "scripts" / "destroy.py"), *_extra_args())
+
+
+def task_teardown_check() -> None:
+    """List any CivicShield resource still present (read-only)."""
+    run(need_venv(), str(ROOT / "scripts" / "teardown_check.py"), check=False)
+
+
+def task_diagram() -> None:
+    """Redraw docs/architecture.png."""
+    run(need_venv(), str(ROOT / "scripts" / "draw_architecture.py"))
+
+
+def task_build_cells() -> None:
+    """Regenerate the dashboard's approximate ward shapes from wards.json."""
+    run(need_venv(), str(ROOT / "scripts" / "build_cells.py"))
+
+
 def task_vercel_config() -> None:
     """Write web/vercel.json (static build + /api/* proxy to the deployed HTTP API)."""
     run(need_venv(), str(ROOT / "scripts" / "vercel_config.py"))
