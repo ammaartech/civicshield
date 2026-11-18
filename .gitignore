@@ -1,0 +1,36 @@
+# Secrets / certs
+.env
+.env.*
+*.pem
+*.key
+*.crt
+certs/
+simulator/certs/
+*credentials*.csv
+
+# CDK
+cdk.out/
+cdk.context.json.bak
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / web
+node_modules/
+web/dist/
+
+# ML artefacts (uploaded to S3, not committed)
+ml/output/
+*.tar.gz
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

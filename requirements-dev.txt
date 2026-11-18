@@ -1,0 +1,7 @@
+boto3>=1.35
+aws-cdk-lib>=2.150
+constructs>=10.0
+pytest>=8
+moto[all]>=5
+ruff>=0.6
+black>=24
