@@ -222,8 +222,9 @@ def task_scan_secrets() -> None:
 
 
 def task_test() -> None:
-    """Run the pytest suite."""
-    run(need_venv(), "-m", "pytest")
+    """Run the pytest suite with coverage (fails under 80% on src/)."""
+    run(need_venv(), "-m", "pytest", "--cov=src", "--cov-report=term", "--cov-fail-under=80",
+        *_extra_args())  # fmt: skip
 
 
 def task_lint() -> None:
@@ -366,7 +367,9 @@ def task_subscribe() -> None:
 
 API_STACK = "CivicShield-Api"
 WEB_STACK = "CivicShield-Web"
-AWS_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK)  # + WEB_STACK with CloudFront
+MONITORING_STACK = "CivicShield-Monitoring"
+# The CloudFront WEB_STACK is opt-in (needs AWS account verification).
+AWS_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK, MONITORING_STACK)
 
 
 def _npm() -> str:
@@ -401,6 +404,12 @@ def task_deploy_web() -> None:
     _cdk("deploy", WEB_STACK, "-c", "hosting=cloudfront", "--require-approval", "never",
          *_extra_args())  # fmt: skip
     task_url()
+
+
+def task_deploy_monitoring() -> None:
+    """Deploy the CloudWatch dashboard + alarms."""
+    need_venv()
+    _cdk("deploy", MONITORING_STACK, "--require-approval", "never", *_extra_args())
 
 
 def task_vercel_config() -> None:

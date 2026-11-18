@@ -63,6 +63,16 @@ class PipelineStack(Stack):
         self.topic = sns.Topic(
             self, "AlertsTopic", topic_name=TOPIC_NAME, display_name="CivicShield", enforce_ssl=True
         )
+        # CloudWatch alarms (monitoring stack) publish as a service principal, which
+        # needs an explicit grant once the topic has a resource policy (enforce_ssl).
+        self.topic.add_to_resource_policy(
+            iam.PolicyStatement(
+                actions=["sns:Publish"],
+                principals=[iam.ServicePrincipal("cloudwatch.amazonaws.com")],
+                resources=[self.topic.topic_arn],
+                conditions={"StringEquals": {"aws:SourceAccount": self.account}},
+            )
+        )
 
         # ------------------------------------------------------------------ functions
         ingest = self.function("ingest_sensor", timeout=10)

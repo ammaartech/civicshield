@@ -10,11 +10,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import aws_cdk as cdk  # noqa: E402
+from cdk_nag import AwsSolutionsChecks  # noqa: E402
 
 from stacks import REGION, apply_tags  # noqa: E402
 from stacks.api_stack import ApiStack  # noqa: E402
 from stacks.data_stack import DataStack  # noqa: E402
 from stacks.ml_stack import MlStack  # noqa: E402
+from stacks.monitoring_stack import MonitoringStack  # noqa: E402
+from stacks.nag import suppress  # noqa: E402
 from stacks.pipeline_stack import PipelineStack  # noqa: E402
 from stacks.web_stack import WebStack  # noqa: E402
 
@@ -63,5 +66,19 @@ if app.node.try_get_context("hosting") == "cloudfront":
         description="CivicShield dashboard: private S3 + CloudFront (OAC), /api/* to the HTTP API",
     )
 
+MonitoringStack(
+    app,
+    "CivicShield-Monitoring",
+    env=env,
+    api_id=api.http_api.api_id,
+    description="CivicShield CloudWatch dashboard + alarms",
+)
+
+for stack in app.node.children:
+    if isinstance(stack, cdk.Stack):
+        suppress(stack)
 apply_tags(app)
+# Security/best-practice linting on every synth (CLAUDE.md 8). Findings are fixed or
+# suppressed with a written reason in each stack (see stacks/nag.py).
+cdk.Aspects.of(app).add(AwsSolutionsChecks(verbose=True))
 app.synth()
