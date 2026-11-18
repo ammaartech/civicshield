@@ -5,3 +5,8 @@ pytest>=8
 moto[all]>=5
 ruff>=0.6
 black>=24
+# ML (local training). xgboost is pinned to the SageMaker container version (1.7-1).
+xgboost==1.7.6
+numpy>=1.26,<2
+scikit-learn>=1.4,<1.6
+matplotlib>=3.8

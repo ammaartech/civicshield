@@ -282,6 +282,48 @@ def task_deploy_data() -> None:
     task_seed()
 
 
+ML_STACK = "CivicShield-ML"
+
+
+def _extra_args() -> list[str]:
+    """Arguments after the task name, passed through to the script
+    (e.g. `py tasks.py invoke --scenario clear`)."""
+    return sys.argv[2:]
+
+
+def task_train() -> None:
+    """Generate the synthetic dataset and train the XGBoost model locally."""
+    py = need_venv()
+    run(py, str(ROOT / "ml" / "generate_dataset.py"))
+    run(py, str(ROOT / "ml" / "train.py"), *_extra_args())
+
+
+def task_evaluate() -> None:
+    """Score the committed model on a fresh hold-out set; redraw the confusion matrix."""
+    run(need_venv(), str(ROOT / "ml" / "evaluate.py"), *_extra_args())
+
+
+def task_train_sagemaker() -> None:
+    """SageMaker training job (quota-checked; dry run unless --yes)."""
+    run(need_venv(), str(ROOT / "ml" / "launch_training_job.py"), *_extra_args())
+
+
+def task_upload_model() -> None:
+    """Pack the committed model as model.tar.gz and upload it to S3 (idempotent)."""
+    run(need_venv(), str(ROOT / "ml" / "package_model.py"))
+
+
+def task_deploy_ml() -> None:
+    """Upload the model, then deploy the SageMaker serverless endpoint stack."""
+    task_upload_model()
+    _cdk("deploy", ML_STACK, "--require-approval", "never", *_extra_args())
+
+
+def task_invoke() -> None:
+    """Invoke the endpoint with all 30 wards; check vs local model; time it."""
+    run(need_venv(), str(ROOT / "scripts" / "invoke_endpoint.py"), *_extra_args())
+
+
 def task_preflight() -> None:
     """Read-only checks: identity, budget, CDK bootstrap, local tools."""
     aws = tool("aws")
@@ -316,7 +358,7 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         print("Tasks:")
         for name, fn in TASKS.items():
-            print(f"  {name:10} {(fn.__doc__ or '').splitlines()[0]}")
+            print(f"  {name:16} {(fn.__doc__ or '').splitlines()[0]}")
         return 0 if len(argv) < 2 else 1
     TASKS[argv[1]]()
     return 0

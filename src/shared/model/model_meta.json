@@ -1,0 +1,56 @@
+{
+  "rows": {
+    "train": 36420,
+    "validation": 7290,
+    "test": 7290
+  },
+  "flood_rate": 0.2045,
+  "trees": 74,
+  "threshold": 0.15,
+  "test_at_threshold": {
+    "threshold": 0.15,
+    "auc": 0.9361,
+    "recall": 0.8885,
+    "precision": 0.655,
+    "f1": 0.7541,
+    "f2": 0.8294,
+    "tn": 5025,
+    "fp": 722,
+    "fn": 172,
+    "tp": 1371
+  },
+  "test_at_0_5": {
+    "threshold": 0.5,
+    "auc": 0.9361,
+    "recall": 0.7472,
+    "precision": 0.8435,
+    "f1": 0.7924,
+    "f2": 0.7647,
+    "tn": 5533,
+    "fp": 214,
+    "fn": 390,
+    "tp": 1153
+  },
+  "hyperparameters": {
+    "max_depth": 4,
+    "eta": 0.08,
+    "subsample": 0.8,
+    "colsample_bytree": 0.9,
+    "min_child_weight": 5.0,
+    "num_round": 600,
+    "early_stopping": 30
+  },
+  "xgboost_version": "1.7.6",
+  "trained_on": "local",
+  "features": [
+    "rain_3h_mm",
+    "rain_24h_mm",
+    "soil_saturation",
+    "elevation_norm",
+    "lake_adjacent",
+    "drain_capacity",
+    "drain_blockage",
+    "sensor_water_level_cm",
+    "historical_flood_count"
+  ]
+}

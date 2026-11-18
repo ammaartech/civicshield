@@ -2,7 +2,7 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "infra", "scripts"]
+pythonpath = [".", "infra", "scripts", "src", "ml"]
 addopts = "-q"
 
 [tool.black]
@@ -17,4 +17,6 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["tasks", "stacks", "build_graph", "seed_static", "cost_report"]
+known-first-party = ["tasks", "stacks", "shared", "lambdas", "build_graph", "seed_static",
+                     "cost_report", "physics", "generate_dataset", "train", "evaluate",
+                     "package_model"]

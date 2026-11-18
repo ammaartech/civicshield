@@ -26,7 +26,7 @@ from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
-from . import SSM_PREFIX
+from . import SSM_PREFIX, data_bucket_name
 
 RAW_RETENTION_DAYS = 14
 
@@ -38,7 +38,7 @@ class DataStack(Stack):
         self.bucket = s3.Bucket(
             self,
             "DataBucket",
-            bucket_name=f"civicshield-data-{self.account}",
+            bucket_name=data_bucket_name(self.account),
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             encryption=s3.BucketEncryption.S3_MANAGED,
             enforce_ssl=True,

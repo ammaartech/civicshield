@@ -2,7 +2,7 @@
 
 AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru (BNMIT Cloud Computing mini project).
 
-Status: **Phase 1 (data + storage) done**: `CivicShield-Data` stack deployed (S3 data bucket, DynamoDB `WardRisk` / `CycleRuns`, SSM config) and static ward/hospital/graph data seeded. Full deploy, demo, teardown and cost docs land in Phase 6. `CLAUDE.md` is the build spec.
+Status: **Phase 2 (ML) done**: `CivicShield-Data` (S3, DynamoDB, SSM) and `CivicShield-ML` (XGBoost flood model on a SageMaker **Serverless** endpoint, `civicshield-flood-xgb`, 1024 MB) are deployed. The model is trained locally because this account's SageMaker training quota is 0; see `docs/report_notes.md`. Full deploy, demo, teardown and cost docs land in Phase 6. `CLAUDE.md` is the build spec.
 
 ## Getting started
 
@@ -21,8 +21,14 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | CDK synth / diff (no AWS changes) | `py tasks.py synth` / `py tasks.py diff` | `make synth` / `make diff` |
 | deploy data stack + seed static data | `py tasks.py deploy-data` | `make deploy-data` |
 | re-upload static data only | `py tasks.py seed` | `make seed` |
+| generate data + train the model locally | `py tasks.py train` | `make train` |
+| score the committed model on a fresh hold-out set | `py tasks.py evaluate` | `make evaluate` |
+| SageMaker training job (quota-checked, dry run unless `--yes`) | `py tasks.py train-sagemaker` | `make train-sagemaker` |
+| upload `model.tar.gz` to S3 (idempotent) | `py tasks.py upload-model` | `make upload-model` |
+| upload model + deploy the serverless endpoint | `py tasks.py deploy-ml` | `make deploy-ml` |
+| invoke the endpoint with all 30 wards, check + time it | `py tasks.py invoke --scenario cloudburst --repeat 5` | `make invoke ARGS="--scenario cloudburst --repeat 5"` |
 
-You never need to activate the venv: `tasks.py` always uses `.venv` directly.
+You never need to activate the venv: `tasks.py` always uses `.venv` directly. Extra arguments after the task name are passed to the underlying script (`make` users pass them as `ARGS="..."`).
 
 ### 1. Install the tools
 
