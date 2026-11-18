@@ -402,6 +402,11 @@ def task_deploy_web() -> None:
     task_url()
 
 
+def task_vercel_config() -> None:
+    """Write web/vercel.json (static build + /api/* proxy to the deployed HTTP API)."""
+    run(need_venv(), str(ROOT / "scripts" / "vercel_config.py"))
+
+
 def task_web_dev() -> None:
     """Run the dashboard locally (http://localhost:5173) against the deployed API."""
     aws = tool("aws")
