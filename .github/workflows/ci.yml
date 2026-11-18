@@ -1,0 +1,45 @@
+# Proves the repo sets up, lints and tests on Windows (with and without uv) and Linux.
+# No AWS credentials are used: tests run against moto mocks only.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / ${{ matrix.installer }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, installer: uv }
+          - { os: windows-latest, installer: pip }
+          - { os: ubuntu-latest, installer: uv }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        if: matrix.installer == 'uv'
+        run: python -m pip install uv
+      - name: Setup
+        run: python tasks.py setup
+      - name: Lint
+        run: python tasks.py lint
+      - name: Test
+        run: python tasks.py test

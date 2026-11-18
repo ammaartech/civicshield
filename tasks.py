@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Cross-platform task runner for CivicShield (Windows, macOS, Linux).
+
+Usage:  py tasks.py <task>        (Windows)
+        python3 tasks.py <task>   (macOS/Linux; `make <task>` is a shortcut)
+
+Standard library only, so it runs before `setup` has created the venv.
+AWS/CDK calls always use profile `civicshield` in ap-south-1. Credentials
+exported as AWS_ACCESS_KEY_ID etc. are ignored on purpose, so another AWS
+account can never be used by accident. To use a differently named local
+profile, set CIVICSHIELD_AWS_PROFILE.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+VENV = ROOT / ".venv"
+IS_WINDOWS = os.name == "nt"
+PY_VERSION = "3.12"
+REGION = "ap-south-1"
+TAGS = {"project": "civicshield", "env": "demo", "owner": "faisal"}
+_ENV_CREDENTIALS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
+
+# Per-user install locations checked when a tool is not on PATH (no-admin installs).
+_FALLBACK_DIRS = (Path.home() / ".local" / "bin", Path.home() / ".local" / "node" / "bin")
+
+INSTALL_HINTS = {
+    "aws": "AWS CLI v2: https://aws.amazon.com/cli/  (Windows: winget install Amazon.AWSCLI)",
+    "cdk": "AWS CDK v2: npm install -g aws-cdk  (needs Node LTS: winget install OpenJS.NodeJS.LTS)",
+    "uv": "uv: https://docs.astral.sh/uv/  (Windows: winget install astral-sh.uv)",
+}
+
+
+def venv_python(windows: bool = IS_WINDOWS) -> Path:
+    """Interpreter inside .venv: Scripts\\python.exe on Windows, bin/python elsewhere."""
+    return VENV / "Scripts" / "python.exe" if windows else VENV / "bin" / "python"
+
+
+VENV_PY = venv_python()
+
+
+def build_env(base: Mapping[str, str]) -> dict[str, str]:
+    """Environment for every subprocess: pinned profile/region, venv first on PATH.
+
+    The venv on PATH lets cdk.json use a plain `python infra/app.py` on every OS.
+    """
+    env = {k: v for k, v in base.items() if k not in _ENV_CREDENTIALS}
+    env["AWS_PROFILE"] = base.get("CIVICSHIELD_AWS_PROFILE", "civicshield")
+    env["AWS_REGION"] = env["AWS_DEFAULT_REGION"] = REGION
+    env["AWS_PAGER"] = ""
+    env["PYTHONUTF8"] = "1"
+    env["PATH"] = os.pathsep.join([str(VENV_PY.parent), base.get("PATH", "")])
+    return env
+
+
+ENV = build_env(os.environ)
+
+
+def tool(name: str, required: bool = True) -> str | None:
+    """Full path of an executable; handles .exe/.cmd (e.g. cdk.cmd) on Windows."""
+    found = shutil.which(name)
+    for d in _FALLBACK_DIRS:
+        if found:
+            break
+        found = shutil.which(name, path=str(d))
+    if not found and required:
+        sys.exit(f"'{name}' not found on PATH. Install it -> {INSTALL_HINTS.get(name, name)}")
+    return found
+
+
+def run(*cmd: str, check: bool = True, capture: bool = False, echo: bool = True) -> str:
+    if echo:
+        print("+", " ".join(cmd), flush=True)
+    res = subprocess.run(
+        cmd,
+        cwd=ROOT,
+        env=ENV,
+        capture_output=capture,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if check and res.returncode != 0:
+        if capture:
+            sys.stderr.write(res.stderr or "")
+        sys.exit(res.returncode)
+    return (res.stdout or "").strip()
+
+
+def need_venv() -> str:
+    if not VENV_PY.exists():
+        sys.exit("No .venv yet. Run setup first (py tasks.py setup / make setup).")
+    return str(VENV_PY)
+
+
+def _venv_version() -> str | None:
+    if not VENV_PY.exists():
+        return None
+    code = "import sys; print('%d.%d' % sys.version_info[:2])"
+    return run(str(VENV_PY), "-c", code, capture=True, echo=False)
+
+
+def _python312() -> list[str]:
+    """A Python 3.12 command for `-m venv` when uv is not installed."""
+    if sys.version_info[:2] == (3, 12):
+        return [sys.executable]
+    if IS_WINDOWS and shutil.which("py"):
+        probe = subprocess.run(["py", f"-{PY_VERSION}", "-c", "pass"], capture_output=True)
+        if probe.returncode == 0:
+            return ["py", f"-{PY_VERSION}"]
+    exe = shutil.which(f"python{PY_VERSION}")
+    if exe:
+        return [exe]
+    sys.exit(
+        f"Python {PY_VERSION} not found. Easiest fix: install uv and re-run setup "
+        f"(it downloads {PY_VERSION} automatically). {INSTALL_HINTS['uv']}"
+    )
+
+
+def _aws_account(aws: str) -> str:
+    arn = run(aws, "sts", "get-caller-identity", "--query", "Arn", "--output", "text", capture=True)
+    if arn.endswith(":root"):
+        sys.exit("STOP: these are root-user credentials. Use your IAM user profile.")
+    return arn.split(":")[4]
+
+
+# ---------------------------------------------------------------- tasks
+def task_setup() -> None:
+    """Create .venv (Python 3.12) and install dev dependencies. Safe to re-run."""
+    req = str(ROOT / "requirements-dev.txt")
+    current = _venv_version()
+    if current and current != PY_VERSION:
+        sys.exit(f".venv uses Python {current}, need {PY_VERSION}. Delete .venv and re-run setup.")
+    uv = tool("uv", required=False)
+    if uv:
+        if not current:
+            run(uv, "venv", "--python", PY_VERSION, str(VENV))
+        run(uv, "pip", "install", "--python", str(VENV_PY), "-r", req)
+    else:
+        if not current:
+            run(*_python312(), "-m", "venv", str(VENV))
+        run(str(VENV_PY), "-m", "ensurepip", "--upgrade", capture=True)
+        run(str(VENV_PY), "-m", "pip", "install", "--upgrade", "pip")
+        run(str(VENV_PY), "-m", "pip", "install", "-r", req)
+    print(f"\nReady. Interpreter: {VENV_PY}")
+
+
+def task_test() -> None:
+    """Run the pytest suite."""
+    run(need_venv(), "-m", "pytest")
+
+
+def task_lint() -> None:
+    """Check style with ruff + black (no changes)."""
+    py = need_venv()
+    run(py, "-m", "ruff", "check", ".")
+    run(py, "-m", "black", "--check", ".")
+
+
+def task_fmt() -> None:
+    """Auto-fix style with ruff + black."""
+    py = need_venv()
+    run(py, "-m", "ruff", "check", "--fix", ".")
+    run(py, "-m", "black", ".")
+
+
+def task_cost() -> None:
+    """Month-to-date cost report (credits excluded)."""
+    run(need_venv(), str(ROOT / "scripts" / "cost_report.py"))
+
+
+def task_preflight() -> None:
+    """Read-only checks: identity, budget, CDK bootstrap, local tools."""
+    aws = tool("aws")
+    acct = _aws_account(aws)
+    print(f"account {acct}  profile {ENV['AWS_PROFILE']}  region {REGION}")
+    query = "Budgets[].[BudgetName,BudgetLimit.Amount,CostTypes.IncludeCredit]"
+    run(aws, "budgets", "describe-budgets", "--account-id", acct, "--query", query,
+        "--output", "text")  # fmt: skip
+    run(aws, "cloudformation", "describe-stacks", "--stack-name", "CDKToolkit",
+        "--query", "Stacks[0].StackStatus", "--output", "text", check=False)  # fmt: skip
+    for name in ("git", "node", "cdk", "uv"):
+        print(f"{name:5} {tool(name, required=False) or 'MISSING'}")
+    print(f"venv  Python {_venv_version() or 'MISSING (run setup)'}")
+
+
+def task_bootstrap() -> None:
+    """One-time CDK bootstrap of ap-south-1 (already done for this account)."""
+    tags = [arg for k, v in TAGS.items() for arg in ("--tags", f"{k}={v}")]
+    run(tool("cdk"), "bootstrap", f"aws://{_aws_account(tool('aws'))}/{REGION}", *tags)
+
+
+# task_demo_on -> "demo-on"
+TASKS: dict[str, Callable[[], None]] = {
+    name[5:].replace("_", "-"): fn for name, fn in globals().items() if name.startswith("task_")
+}
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2 or argv[1] not in TASKS:
+        if len(argv) >= 2:
+            print(f"Unknown task: {argv[1]}\n", file=sys.stderr)
+        print(__doc__)
+        print("Tasks:")
+        for name, fn in TASKS.items():
+            print(f"  {name:10} {(fn.__doc__ or '').splitlines()[0]}")
+        return 0 if len(argv) < 2 else 1
+    TASKS[argv[1]]()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

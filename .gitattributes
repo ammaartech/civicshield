@@ -1,0 +1,16 @@
+# Normalise line endings so Windows and macOS clones produce identical files.
+* text=auto eol=lf
+
+# Windows-native scripts keep CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary assets
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.gz   binary
+*.zip  binary
+*.pkl  binary
+*.ubj  binary

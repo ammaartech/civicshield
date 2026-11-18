@@ -109,7 +109,8 @@ OBSERVE
 civicshield/
 ├── CLAUDE.md                      # this file
 ├── README.md                      # setup, deploy, demo, teardown, cost
-├── Makefile                       # make setup | test | train | deploy | demo-on | demo-off | sim | destroy | cost
+├── tasks.py                       # cross-platform task runner (stdlib only): setup | test | train | deploy | demo-on | demo-off | sim | destroy | cost
+├── Makefile                       # thin macOS/Linux wrapper: `make X` == `python tasks.py X`
 ├── infra/                         # CDK app (Python)
 │   ├── app.py
 │   └── stacks/
@@ -131,9 +132,19 @@ civicshield/
 ├── simulator/sensor_sim.py        # MQTT publisher, scenario flags
 ├── web/                           # React + Vite + Leaflet dashboard
 ├── tests/                         # pytest + moto, unit + integration
-├── scripts/{cost_report.py, seed_static.py, run_cycle_once.sh, teardown_check.py}
+├── scripts/{cost_report.py, seed_static.py, run_cycle_once.py, teardown_check.py}
 └── docs/{architecture.png, demo_script.md, report_notes.md}
 ```
+
+### Cross-platform rule (team members use Windows and macOS)
+- Every task is a function in `tasks.py`; the Makefile only forwards to it. Wherever this file says `make X`, `py tasks.py X` must do the same thing on Windows.
+- No bash-only scripts: write helpers in Python, use `pathlib` for paths, and `shutil.which` to find tools (`cdk` is `cdk.cmd` on Windows).
+- The venv interpreter is `.venv/Scripts/python.exe` on Windows and `.venv/bin/python` elsewhere; use `tasks.VENV_PY`.
+- Run every AWS/CDK command through `tasks.run()`: its environment pins `AWS_PROFILE=civicshield` and `ap-south-1`, drops exported AWS credentials, and puts the venv first on PATH. That is why `cdk.json` can use a plain `"app": "python infra/app.py"` on every OS.
+- New tasks are `task_<name>` functions (`task_demo_on` becomes `demo-on`). Add each one to the `TASKS` list in the Makefile and to the README table.
+- `npm` scripts in `web/` must not use POSIX-only syntax (`rm -rf`, `VAR=x cmd`); use cross-platform tools if needed.
+- Line endings are normalised by `.gitattributes` (LF; `.bat/.cmd/.ps1` CRLF).
+- CI (`.github/workflows/ci.yml`) runs setup, lint and test on Windows and Linux. Keep it green and keep it free of AWS credentials.
 
 ---
 
