@@ -324,6 +324,59 @@ def task_invoke() -> None:
     run(need_venv(), str(ROOT / "scripts" / "invoke_endpoint.py"), *_extra_args())
 
 
+PIPELINE_STACK = "CivicShield-Pipeline"
+
+
+def _ops(*args: str) -> None:
+    run(need_venv(), str(ROOT / "scripts" / "ops.py"), *args)
+
+
+def task_deploy_pipeline() -> None:
+    """Deploy the pipeline stack (IoT, Lambdas, Step Functions, scheduler, SNS)."""
+    need_venv()
+    _cdk("deploy", PIPELINE_STACK, "--require-approval", "never", *_extra_args())
+
+
+def task_cycle() -> None:
+    """Run one prediction cycle now and print its summary."""
+    run(need_venv(), str(ROOT / "scripts" / "run_cycle_once.py"))
+
+
+def task_demo_on() -> None:
+    """Enable the 15-minute prediction schedule (demo week only)."""
+    _ops("demo", "on")
+
+
+def task_demo_off() -> None:
+    """Disable the 15-minute prediction schedule."""
+    _ops("demo", "off")
+
+
+def task_simulate() -> None:
+    """Publish simulated sensor readings: simulate <clear|moderate|heavy|cloudburst> [WARD..]."""
+    _ops("simulate", *(_extra_args() or ["cloudburst"]))
+
+
+def task_subscribe() -> None:
+    """Subscribe an email address to flood alerts: subscribe you@example.com."""
+    if len(_extra_args()) != 1:
+        sys.exit("usage: py tasks.py subscribe you@example.com")
+    _ops("subscribe", *_extra_args())
+
+
+def task_sim_setup() -> None:
+    """Optional laptop simulator: key + CSR, deploy pipeline (issues cert), fetch cert."""
+    py = need_venv()
+    run(py, str(ROOT / "scripts" / "iot_setup.py"), "keys")
+    task_deploy_pipeline()
+    run(py, str(ROOT / "scripts" / "iot_setup.py"), "fetch")
+
+
+def task_sim() -> None:
+    """Optional laptop MQTT/TLS simulator: sim --scenario cloudburst [--wards ..]."""
+    run(need_venv(), str(ROOT / "simulator" / "sensor_sim.py"), *_extra_args())
+
+
 def task_preflight() -> None:
     """Read-only checks: identity, budget, CDK bootstrap, local tools."""
     aws = tool("aws")

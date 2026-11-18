@@ -21,7 +21,7 @@ import boto3
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "ml")]
 
-import physics  # noqa: E402
+from shared import physics  # noqa: E402
 from shared.constants import ENDPOINT_NAME, FEATURES, MODEL_FILE, level_for  # noqa: E402
 from shared.xgb_eval import XGBModel  # noqa: E402
 

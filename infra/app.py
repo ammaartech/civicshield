@@ -14,6 +14,7 @@ import aws_cdk as cdk  # noqa: E402
 from stacks import REGION, apply_tags  # noqa: E402
 from stacks.data_stack import DataStack  # noqa: E402
 from stacks.ml_stack import MlStack  # noqa: E402
+from stacks.pipeline_stack import PipelineStack  # noqa: E402
 
 app = cdk.App()
 env = cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region=REGION)
@@ -30,6 +31,14 @@ MlStack(
     "CivicShield-ML",
     env=env,
     description="CivicShield ML: SageMaker serverless endpoint civicshield-flood-xgb",
+)
+
+PipelineStack(
+    app,
+    "CivicShield-Pipeline",
+    env=env,
+    description="CivicShield pipeline: IoT ingest, PredictCycle (Step Functions Express), "
+    "scheduler, SNS alerts",
 )
 
 apply_tags(app)

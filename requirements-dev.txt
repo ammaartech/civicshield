@@ -10,3 +10,10 @@ xgboost==1.7.6
 numpy>=1.26,<2
 scikit-learn>=1.4,<1.6
 matplotlib>=3.8
+# Lambda runtime libraries (provided by layers in AWS; needed locally for tests)
+aws-lambda-powertools>=3.0
+# Optional laptop sensor simulator (MQTT over TLS) and its key/CSR generation
+paho-mqtt>=2.0
+cryptography>=42
+# Test coverage
+pytest-cov>=5

@@ -82,3 +82,42 @@ One batched request per cycle (30 wards as CSV), measured from the client in Mum
 **Chosen: 1024 MB.** It's the smallest size the spec allows that keeps latency far inside the 60 s pipeline task timeout, and it costs the same or slightly less per call. Max concurrency is 2. The endpoint's predictions match the local model to 1e-7.
 
 Cold starts: the first-call numbers above came right after a deploy. A true cold start after a long idle is longer (typically a few seconds). The pipeline's `invoke_model` Lambda logs cold vs warm latency on every cycle (Phase 3), with a 60 s timeout, retries and the pure-Python fallback.
+
+## Pipeline (Phase 3)
+
+`PredictCycle` is a Step Functions **Express** workflow that runs every 15 minutes during demo week. EventBridge Scheduler triggers it; the schedule is disabled by default.
+
+| Step | Lambda | What it does |
+|---|---|---|
+| 1 | `fetch_weather` | **One** batched Open-Meteo request for all 30 centroids: 3 h rain, 24 h rain, soil moisture. On failure it reuses the last good file in S3 |
+| 2 | `build_features` | Merges weather, the latest sensor reading per ward (≤ 30 min old) and static ward data into 30 feature rows |
+| 3 | `invoke_model` | **One** CSV request to the serverless endpoint. Logs cold vs warm latency; pure-Python fallback if the endpoint fails |
+| 4 | `accessibility` | Dijkstra per ward: normal vs flood ETA to the nearest *open* hospital, plus the access level |
+| 5 | `persist_and_alert` | 30 history + 30 `LATEST#` items, one `CycleRuns` summary, and one digest email when a state changes |
+
+Every task retries 3 times with exponential backoff (2 s, 4 s, 8 s). Any step that still fails publishes a failure notification to SNS and ends the run in a Fail state.
+
+**Feature merge rules.**
+- Rain is the larger of Open-Meteo and the ward rain gauge, because gauges catch local cloudbursts that a ~10 km weather grid misses.
+- Soil saturation is the mean of the rain-based estimate (the training distribution) and Open-Meteo soil moisture, normalised.
+- With no fresh sensor reading, water level comes from a "virtual sensor": the same physics used in training. So the model never sees a missing value it wasn't trained on.
+
+**Accessibility rules.**
+- Entering a ward costs base_minutes × (1 + 4p).
+- A ward with p > 0.80 is impassable, and its own residents are CUT_OFF because ambulances can't get in.
+- A hospital is offline when its ward's p > 0.75.
+- Normal ETAs use the same search with p = 0 and every hospital open.
+- Kengeri is ~36 min from a hospital even in dry weather, so its normal access is already CRITICAL.
+
+**Alerting.** An email goes out only when a ward's level or access changes *and* either the old or new state is serious (HIGH/SEVERE, CRITICAL/CUT_OFF). So a 15-minute cycle never repeats an email, and LOW↔MEDIUM wobbles aren't emailed. A ward's first-ever state is compared with its dry-weather baseline. Delivery is at-least-once: the email is sent before the DynamoDB writes, because a duplicate beats a missed warning.
+
+**Measured on 2026-11-18 (live AWS, ap-south-1):**
+
+| Run | Result |
+|---|---|
+| Dry real weather (Open-Meteo) | 30 LOW, 0 alerts, cycle 8.6 s |
+| Endpoint **cold start** after ~25 min idle | model call 11.5 s (inside the 60 s budget), cycle 13.4 s |
+| Simulated cloudburst (IoT Core), warm endpoint | 8 SEVERE, H-BELLANDUR + H-KORAMANGALA offline, 8 wards CUT_OFF, Hennur rerouted from H-HEBBAL (13.8 min) to H-INDIRANAGAR (19 min), 16 state changes in 1 email, **cycle 3.1 s, model call 89 ms** |
+| Laptop MQTT/TLS device publishes `clear` | city back to 30 LOW, recovery email |
+
+A deployment bug found by this test: `invoke_model` was deployed without its `ENDPOINT_NAME` variable. The fallback model answered correctly, so the cycle still succeeded, and its loud log line (`ENDPOINT FAILED - USING LOCAL FALLBACK MODEL`) pointed straight at the bug. A stack test now checks that every function gets every environment variable its handler reads.

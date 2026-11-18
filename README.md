@@ -2,7 +2,7 @@
 
 AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru (BNMIT Cloud Computing mini project).
 
-Status: **Phase 2 (ML) done**: `CivicShield-Data` (S3, DynamoDB, SSM) and `CivicShield-ML` (XGBoost flood model on a SageMaker **Serverless** endpoint, `civicshield-flood-xgb`, 1024 MB) are deployed. The model is trained locally because this account's SageMaker training quota is 0; see `docs/report_notes.md`. Full deploy, demo, teardown and cost docs land in Phase 6. `CLAUDE.md` is the build spec.
+Status: **Phase 3 (pipeline) done**: `CivicShield-Data`, `CivicShield-ML` (XGBoost on a SageMaker **Serverless** endpoint) and `CivicShield-Pipeline` (IoT Core ingest, Step Functions Express `PredictCycle`, EventBridge Scheduler disabled by default, SNS email alerts) are deployed. `py tasks.py simulate cloudburst` then `py tasks.py cycle` runs the whole demo from the terminal. The dashboard comes in Phase 4. `CLAUDE.md` is the build spec.
 
 ## Getting started
 
@@ -27,6 +27,13 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | upload `model.tar.gz` to S3 (idempotent) | `py tasks.py upload-model` | `make upload-model` |
 | upload model + deploy the serverless endpoint | `py tasks.py deploy-ml` | `make deploy-ml` |
 | invoke the endpoint with all 30 wards, check + time it | `py tasks.py invoke --scenario cloudburst --repeat 5` | `make invoke ARGS="--scenario cloudburst --repeat 5"` |
+| deploy the pipeline stack | `py tasks.py deploy-pipeline` | `make deploy-pipeline` |
+| run one prediction cycle now | `py tasks.py cycle` | `make cycle` |
+| enable / disable the 15-minute schedule | `py tasks.py demo-on` / `py tasks.py demo-off` | `make demo-on` / `make demo-off` |
+| publish simulated sensor readings (cloud, no setup) | `py tasks.py simulate cloudburst` | `make simulate ARGS=cloudburst` |
+| subscribe an email to alerts | `py tasks.py subscribe you@example.com` | `make subscribe ARGS=you@example.com` |
+| optional laptop MQTT simulator: one-time key/cert setup | `py tasks.py sim-setup` | `make sim-setup` |
+| optional laptop MQTT simulator | `py tasks.py sim --scenario cloudburst` | `make sim ARGS="--scenario cloudburst"` |
 
 You never need to activate the venv: `tasks.py` always uses `.venv` directly. Extra arguments after the task name are passed to the underlying script (`make` users pass them as `ARGS="..."`).
 
@@ -66,6 +73,13 @@ py tasks.py preflight    # macOS/Linux: make preflight
 - If you want to activate the venv in PowerShell (optional): `.venv\Scripts\Activate.ps1`. If that is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 - Line endings are normalised by `.gitattributes`, so it does not matter what `core.autocrlf` is set to.
 - In VS Code, pick `.venv\Scripts\python.exe` as the interpreter.
+
+## Simulated sensors (no hardware)
+There are no physical sensors. Two software stand-ins publish the same readings (water level, rain-gauge totals, drain blockage) to the IoT topic `civicshield/sensors/<WARD>`:
+- **Cloud publisher** (`simulate` task, and the dashboard's "Simulate scenario" button): a Lambda publishes to IoT Core. Nothing to set up.
+- **Laptop device** (`sim` task, optional): a real MQTT client using mutual TLS on port 8883 with the thing's X.509 certificate. `sim-setup` creates the private key locally (gitignored, never uploaded) and a CSR (`simulator/device.csr`, public, committed). The pipeline stack issues the certificate from that CSR, so the certificate stays under IaC. Other teammates can use the cloud publisher, or run `sim-setup` themselves.
+
+Scenarios: `clear`, `moderate`, `heavy`, `cloudburst`. A cloudburst is local: by default it hits the south-east cell (Bellandur, Varthur, HSR, Koramangala, BTM, Marathahalli, Sarjapur Road, Mahadevapura), and the rest of the city gets moderate rain. Readings older than 30 minutes are ignored, so send `clear` to reset the map.
 
 ## Continuous integration
 `.github/workflows/ci.yml` runs setup, lint and tests on Windows (with and without uv) and Linux on every push to `main` and every pull request. It uses no AWS credentials.

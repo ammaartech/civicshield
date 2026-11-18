@@ -20,7 +20,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "ml"), str(ROOT / "src")]
 
-import physics  # noqa: E402
+from shared import physics  # noqa: E402
 from shared.constants import FEATURES  # noqa: E402
 
 WARDS = ROOT / "data" / "static" / "wards.json"

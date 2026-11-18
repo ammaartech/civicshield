@@ -12,10 +12,10 @@ import numpy as np
 import pytest
 import xgboost as xgb
 
-import physics
 import train
 from generate_dataset import generate
 from package_model import ARCNAME, build_tarball
+from shared import physics
 from shared.artifacts import model_s3_key
 from shared.constants import FEATURES, HOSPITAL_OFFLINE_PROB, MODEL_FILE, level_for
 from shared.xgb_eval import XGBModel

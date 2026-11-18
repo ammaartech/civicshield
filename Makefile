@@ -5,7 +5,8 @@ PYTHON ?= python3
 ARGS ?=
 TASKS := help setup test lint fmt cost preflight bootstrap scan-secrets \
          build-graph synth diff seed deploy-data \
-         train evaluate train-sagemaker upload-model deploy-ml invoke
+         train evaluate train-sagemaker upload-model deploy-ml invoke \
+         deploy-pipeline cycle demo-on demo-off simulate subscribe sim-setup sim
 
 .PHONY: $(TASKS)
 .DEFAULT_GOAL := help
