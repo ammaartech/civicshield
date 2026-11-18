@@ -106,4 +106,6 @@ def test_each_function_gets_the_config_its_handler_reads(template: Template) -> 
     for handler in Path("src/lambdas").glob("*/handler.py"):
         needed = set(re.findall(r'env\("([A-Z_]+)"\)', handler.read_text()))
         name = "civicshield-" + handler.parent.name.replace("_", "-")
+        if name not in fns:  # lives in another stack (api); checked there
+            continue
         assert needed <= set(fns[name]), (name, needed - set(fns[name]))

@@ -1,0 +1,23 @@
+{
+  "name": "civicshield-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "CivicShield flood + healthcare access ops dashboard (React + Vite + Leaflet)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.1.1",
+    "@fontsource/saira-condensed": "5.1.1",
+    "leaflet": "1.9.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11"
+  }
+}

@@ -21,20 +21,10 @@ Cost notes
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
-import jsii
-from aws_cdk import (
-    BundlingOptions,
-    CfnOutput,
-    DockerImage,
-    Duration,
-    ILocalBundling,
-    RemovalPolicy,
-    Stack,
-)
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_iot as iot
 from aws_cdk import aws_lambda as lambda_
@@ -49,37 +39,15 @@ from constructs import Construct
 from shared.constants import ENDPOINT_NAME
 
 from . import SSM_PREFIX, data_bucket_name
+from .common import layers, python_function
 
 ROOT = Path(__file__).resolve().parents[2]
-LAMBDAS = ROOT / "src" / "lambdas"
-SHARED = ROOT / "src" / "shared"
 DEVICE_CSR = ROOT / "simulator" / "device.csr"  # public CSR, committed (iot_setup.py)
-
-# AWS-published Powertools for AWS Lambda (Python) v3 layer, arm64 / Python 3.12.
-# Latest version from SSM /aws/service/powertools/python/arm64/python3.12/latest.
-POWERTOOLS_LAYER = (
-    "arn:aws:lambda:{region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python312-arm64:43"
-)
 THING_NAME = "civicshield-sensor-sim"
 TOPIC_FILTER = "civicshield/sensors/+"
 SCHEDULE_NAME = "civicshield-predict-cycle"
 STATE_MACHINE_NAME = "civicshield-predict-cycle"
 TOPIC_NAME = "civicshield-alerts"
-
-
-@jsii.implements(ILocalBundling)
-class _CopySharedPackage:
-    """Builds the shared layer without Docker: copies src/shared to python/shared,
-    the layout Lambda expects for Python layers."""
-
-    def try_bundle(self, output_dir: str, *_args: Any, **_kwargs: Any) -> bool:
-        shutil.copytree(
-            SHARED,
-            Path(output_dir) / "python" / "shared",
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-            dirs_exist_ok=True,
-        )
-        return True
 
 
 class PipelineStack(Stack):
@@ -89,24 +57,7 @@ class PipelineStack(Stack):
         self.bucket_arn = f"arn:aws:s3:::{self.bucket}"
         table_arn = f"arn:aws:dynamodb:{self.region}:{self.account}:table"
 
-        self.shared_layer = lambda_.LayerVersion(
-            self,
-            "SharedLayer",
-            code=lambda_.Code.from_asset(
-                str(SHARED),
-                bundling=BundlingOptions(
-                    # Never pulled: local bundling always succeeds. CDK requires an image.
-                    image=DockerImage.from_registry("public.ecr.aws/sam/build-python3.12"),
-                    local=_CopySharedPackage(),
-                ),
-            ),
-            compatible_runtimes=[lambda_.Runtime.PYTHON_3_12],
-            compatible_architectures=[lambda_.Architecture.ARM_64],
-            description="CivicShield shared code: constants, features, routing, alerts, model",
-        )
-        self.powertools = lambda_.LayerVersion.from_layer_version_arn(
-            self, "Powertools", POWERTOOLS_LAYER.format(region=self.region)
-        )
+        self.layers = layers(self, self.region)
 
         # ------------------------------------------------------------------ alerts
         self.topic = sns.Topic(
@@ -224,42 +175,14 @@ class PipelineStack(Stack):
 
     # ---------------------------------------------------------------------- helpers
     def function(
-        self,
-        name: str,
-        timeout: int,
-        memory: int = 256,
-        environment: dict[str, str] | None = None,
+        self, name: str, timeout: int, environment: dict[str, str] | None = None
     ) -> lambda_.Function:
-        """arm64 Python 3.12 Lambda with its own role, a 7-day log group, the shared
-        and Powertools layers, and no VPC."""
-        log_group = logs.LogGroup(
+        return python_function(
             self,
-            f"{name}-logs",
-            log_group_name=f"/aws/lambda/civicshield-{name.replace('_', '-')}",
-            retention=logs.RetentionDays.ONE_WEEK,
-            removal_policy=RemovalPolicy.DESTROY,
-        )
-        return lambda_.Function(
-            self,
-            f"Fn-{name}",
-            function_name=f"civicshield-{name.replace('_', '-')}",
-            runtime=lambda_.Runtime.PYTHON_3_12,
-            architecture=lambda_.Architecture.ARM_64,
-            handler="handler.handler",
-            code=lambda_.Code.from_asset(
-                str(LAMBDAS / name), exclude=["__pycache__", "*.pyc", "__init__.py"]
-            ),
-            memory_size=memory,
-            timeout=Duration.seconds(timeout),
-            layers=[self.shared_layer, self.powertools],
-            log_group=log_group,
-            environment={
-                "BUCKET": self.bucket,
-                "POWERTOOLS_SERVICE_NAME": name,
-                "POWERTOOLS_METRICS_NAMESPACE": "CivicShield",
-                "POWERTOOLS_LOG_LEVEL": "INFO",
-                **(environment or {}),
-            },
+            name,
+            timeout=timeout,
+            layers=self.layers,
+            environment={"BUCKET": self.bucket, **(environment or {})},
         )
 
     def _read(self, fn: lambda_.Function, *keys: str) -> None:

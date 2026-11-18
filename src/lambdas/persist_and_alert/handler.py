@@ -121,8 +121,10 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
 
     result = summary(event, current, len(changes))
     trigger = (event.get("input") or {}).get("trigger", "manual")
+    # The dashboard's alert feed reads these (GET /api/alerts).
+    feed = [{k: c[k] for k in ("ward_id", "field", "from", "to", "direction")} for c in changes]
     run = {"pk": CYCLE_PK, "cycle_id": cycle_id, "finished_at": now, "ttl": ttl,
-           "trigger": trigger, **result}  # fmt: skip
+           "trigger": trigger, "changes": feed, **result}  # fmt: skip
     table(runs_table).put_item(Item=to_ddb(run))
     metrics.add_metric(name="AlertsSent", unit=MetricUnit.Count, value=len(changes))
     metrics.add_metric(name="HighRiskWards", unit=MetricUnit.Count,

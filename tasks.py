@@ -364,6 +364,77 @@ def task_subscribe() -> None:
     _ops("subscribe", *_extra_args())
 
 
+API_STACK = "CivicShield-Api"
+WEB_STACK = "CivicShield-Web"
+ALL_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK, WEB_STACK)
+
+
+def _npm() -> str:
+    return tool("npm")  # npm.cmd on Windows
+
+
+def task_api_key() -> None:
+    """Create the dashboard demo key in SSM (SecureString) if missing; print it."""
+    run(need_venv(), str(ROOT / "scripts" / "api_key.py"), *_extra_args())
+
+
+def task_deploy_api() -> None:
+    """Deploy the HTTP API stack; make sure the demo key exists."""
+    need_venv()
+    _cdk("deploy", API_STACK, "--require-approval", "never", *_extra_args())
+    task_api_key()
+
+
+def task_web_build() -> None:
+    """Build the React dashboard into web/dist (npm ci + vite build)."""
+    web = ROOT / "web"
+    npm = _npm()
+    if not (web / "node_modules").is_dir():
+        subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=web, env=ENV, check=True)
+    subprocess.run([npm, "run", "build"], cwd=web, env=ENV, check=True)
+
+
+def task_deploy_web() -> None:
+    """Build the dashboard and deploy S3 + CloudFront (invalidates the cache)."""
+    need_venv()
+    task_web_build()
+    _cdk("deploy", WEB_STACK, "--require-approval", "never", *_extra_args())
+    task_url()
+
+
+def task_web_dev() -> None:
+    """Run the dashboard locally (http://localhost:5173) against the deployed API."""
+    aws = tool("aws")
+    domain = run(aws, "cloudformation", "describe-stacks", "--stack-name", API_STACK,
+                 "--query", "Stacks[0].Outputs[?OutputKey=='ApiDomain'].OutputValue",
+                 "--output", "text", capture=True)  # fmt: skip
+    web = ROOT / "web"
+    if not (web / "node_modules").is_dir():
+        subprocess.run([_npm(), "ci", "--no-fund", "--no-audit"], cwd=web, env=ENV, check=True)
+    env = {**ENV, "VITE_API_TARGET": f"https://{domain}"}
+    print(f"API: https://{domain}  ->  open http://localhost:5173  (Ctrl+C to stop)")
+    subprocess.run([_npm(), "run", "dev"], cwd=web, env=env, check=False)
+
+
+def task_url() -> None:
+    """Print the dashboard URL."""
+    aws = tool("aws")
+    run(aws, "ssm", "get-parameter", "--name", "/civicshield/web/url",
+        "--query", "Parameter.Value", "--output", "text")  # fmt: skip
+
+
+def task_deploy() -> None:
+    """Deploy everything from a fresh clone: model, all stacks, static data, demo key."""
+    need_venv()
+    task_web_build()
+    _cdk("deploy", DATA_STACK, "--require-approval", "never")
+    task_seed()
+    task_upload_model()
+    _cdk("deploy", *ALL_STACKS[1:], "--require-approval", "never", "--concurrency", "2")
+    task_api_key()
+    task_url()
+
+
 def task_sim_setup() -> None:
     """Optional laptop simulator: key + CSR, deploy pipeline (issues cert), fetch cert."""
     py = need_venv()

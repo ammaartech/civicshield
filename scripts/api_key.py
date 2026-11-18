@@ -1,0 +1,42 @@
+"""Create (or show, or rotate) the dashboard's demo key in SSM Parameter Store.
+
+The key guards POST /api/cycle/run and /api/simulate. It is a SecureString
+(Standard tier, free, encrypted with the AWS-managed aws/ssm key), never in git
+and never in the JS bundle: the presenter types it into the dashboard once.
+
+Usage: py tasks.py api-key [--rotate]
+"""
+
+from __future__ import annotations
+
+import secrets
+import sys
+
+import boto3
+
+NAME = "/civicshield/api/demo-key"
+TAGS = [{"Key": k, "Value": v} for k, v in
+        {"project": "civicshield", "env": "demo", "owner": "faisal"}.items()]  # fmt: skip
+
+
+def main() -> None:
+    ssm = boto3.client("ssm")
+    rotate = "--rotate" in sys.argv
+    try:
+        value = ssm.get_parameter(Name=NAME, WithDecryption=True)["Parameter"]["Value"]
+        if not rotate:
+            print(f"demo key ({NAME}): {value}")
+            return
+    except ssm.exceptions.ParameterNotFound:
+        pass
+    value = secrets.token_urlsafe(12)
+    if rotate:
+        ssm.put_parameter(Name=NAME, Value=value, Type="SecureString", Overwrite=True)
+    else:
+        ssm.put_parameter(Name=NAME, Value=value, Type="SecureString", Tier="Standard", Tags=TAGS)
+    print(f"demo key ({NAME}): {value}")
+    print("Type it into the dashboard's Operator panel. The API caches it for up to 5 min.")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,8 @@ ARGS ?=
 TASKS := help setup test lint fmt cost preflight bootstrap scan-secrets \
          build-graph synth diff seed deploy-data \
          train evaluate train-sagemaker upload-model deploy-ml invoke \
-         deploy-pipeline cycle demo-on demo-off simulate subscribe sim-setup sim
+         deploy-pipeline cycle demo-on demo-off simulate subscribe sim-setup sim \
+         api-key deploy-api web-build deploy-web web-dev url deploy
 
 .PHONY: $(TASKS)
 .DEFAULT_GOAL := help

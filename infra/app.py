@@ -12,9 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import aws_cdk as cdk  # noqa: E402
 
 from stacks import REGION, apply_tags  # noqa: E402
+from stacks.api_stack import ApiStack  # noqa: E402
 from stacks.data_stack import DataStack  # noqa: E402
 from stacks.ml_stack import MlStack  # noqa: E402
 from stacks.pipeline_stack import PipelineStack  # noqa: E402
+from stacks.web_stack import WebStack  # noqa: E402
 
 app = cdk.App()
 env = cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region=REGION)
@@ -39,6 +41,21 @@ PipelineStack(
     env=env,
     description="CivicShield pipeline: IoT ingest, PredictCycle (Step Functions Express), "
     "scheduler, SNS alerts",
+)
+
+api = ApiStack(
+    app,
+    "CivicShield-Api",
+    env=env,
+    description="CivicShield HTTP API + api Lambda",
+)
+
+WebStack(
+    app,
+    "CivicShield-Web",
+    env=env,
+    api_domain=api.api_domain,
+    description="CivicShield dashboard: private S3 + CloudFront (OAC), /api/* to the HTTP API",
 )
 
 apply_tags(app)
