@@ -2,7 +2,7 @@
 
 AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru (BNMIT Cloud Computing mini project).
 
-Status: **Phase 3 (pipeline) done**: `CivicShield-Data`, `CivicShield-ML` (XGBoost on a SageMaker **Serverless** endpoint) and `CivicShield-Pipeline` (IoT Core ingest, Step Functions Express `PredictCycle`, EventBridge Scheduler disabled by default, SNS email alerts) are deployed. `py tasks.py simulate cloudburst` then `py tasks.py cycle` runs the whole demo from the terminal. The dashboard comes in Phase 4. `CLAUDE.md` is the build spec.
+Status: **Phase 4 (API + dashboard) done**. Deployed on AWS: `CivicShield-Data`, `CivicShield-ML` (XGBoost on SageMaker **Serverless**), `CivicShield-Pipeline` (IoT Core, Step Functions Express, Scheduler, SNS) and `CivicShield-Api` (HTTP API). The React dashboard runs locally with `py tasks.py web-dev` and is hosted on **Vercel** (see *Dashboard hosting*). `CLAUDE.md` is the build spec.
 
 ## Getting started
 
@@ -34,6 +34,14 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | subscribe an email to alerts | `py tasks.py subscribe you@example.com` | `make subscribe ARGS=you@example.com` |
 | optional laptop MQTT simulator: one-time key/cert setup | `py tasks.py sim-setup` | `make sim-setup` |
 | optional laptop MQTT simulator | `py tasks.py sim --scenario cloudburst` | `make sim ARGS="--scenario cloudburst"` |
+| deploy the HTTP API stack (+ create the demo key) | `py tasks.py deploy-api` | `make deploy-api` |
+| show / rotate the dashboard demo key | `py tasks.py api-key` / `py tasks.py api-key --rotate` | `make api-key` / `make api-key ARGS=--rotate` |
+| run the dashboard locally against the live API | `py tasks.py web-dev` | `make web-dev` |
+| build the dashboard (`web/dist`) | `py tasks.py web-build` | `make web-build` |
+| regenerate `web/vercel.json` from the API stack | `py tasks.py vercel-config` | `make vercel-config` |
+| CloudFront hosting (only after AWS account verification) | `py tasks.py deploy-web` | `make deploy-web` |
+| deploy every AWS stack from a fresh clone | `py tasks.py deploy` | `make deploy` |
+| print the API URL | `py tasks.py url` | `make url` |
 
 You never need to activate the venv: `tasks.py` always uses `.venv` directly. Extra arguments after the task name are passed to the underlying script (`make` users pass them as `ARGS="..."`).
 
@@ -73,6 +81,15 @@ py tasks.py preflight    # macOS/Linux: make preflight
 - If you want to activate the venv in PowerShell (optional): `.venv\Scripts\Activate.ps1`. If that is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 - Line endings are normalised by `.gitattributes`, so it does not matter what `core.autocrlf` is set to.
 - In VS Code, pick `.venv\Scripts\python.exe` as the interpreter.
+
+## Dashboard hosting
+The dashboard (`web/`, React + Vite + Leaflet) is a static site. It calls the API at the relative path `/api`, so the page and the API always share one origin. There is no CORS configuration at all, and the demo key travels only in a request header (`x-demo-key`), never in the JS bundle.
+
+- **Vercel (current).** `web/vercel.json` tells Vercel to build `web/` and to proxy `/api/*` to the HTTP API in ap-south-1. One-time setup: at vercel.com/new, import the GitHub repo and set **Root Directory = `web`**. After that, every push to `main` redeploys. If the API stack is ever recreated (new API id), run `py tasks.py vercel-config` and commit.
+- **CloudFront (all-AWS, written but not deployed).** `infra/stacks/web_stack.py` hosts it from a private S3 bucket behind CloudFront with Origin Access Control, and routes `/api/*` to the API. New AWS accounts must be verified by AWS Support before they can create CloudFront distributions, and this account is not yet. After verification: `py tasks.py deploy-web`.
+- **Local.** `py tasks.py web-dev` serves the dashboard at http://localhost:5173, proxying `/api` to the deployed API.
+
+The Operator panel (Simulate sensors / Run cycle now) asks for the demo key once: get it with `py tasks.py api-key`. Anyone can subscribe an email to alerts; SNS sends a confirmation link first.
 
 ## Simulated sensors (no hardware)
 There are no physical sensors. Two software stand-ins publish the same readings (water level, rain-gauge totals, drain blockage) to the IoT topic `civicshield/sensors/<WARD>`:

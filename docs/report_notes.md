@@ -121,3 +121,30 @@ Every task retries 3 times with exponential backoff (2 s, 4 s, 8 s). Any step th
 | Laptop MQTT/TLS device publishes `clear` | city back to 30 LOW, recovery email |
 
 A deployment bug found by this test: `invoke_model` was deployed without its `ENDPOINT_NAME` variable. The fallback model answered correctly, so the cycle still succeeded, and its loud log line (`ENDPOINT FAILED - USING LOCAL FALLBACK MODEL`) pointed straight at the bug. A stack test now checks that every function gets every environment variable its handler reads.
+
+## API + dashboard (Phase 4)
+
+**API.** API Gateway **HTTP API**, not REST API. It costs about 70% less per request, and throttling plus Lambda proxy are all this needs. One `api` Lambda holds every route:
+- `GET /api/wards`: one BatchGetItem of the 30 `LATEST#` items, joined with static ward metadata
+- `GET /api/wards/{id}`: latest state plus 24 h history, one Query on the sort key
+- `GET /api/hospitals`, `GET /api/cycles/latest`, `GET /api/alerts`
+- `POST /api/subscribe`
+- `POST /api/cycle/run` and `POST /api/simulate`, both guarded by a demo key held in SSM as a SecureString
+
+Security and limits:
+- Every route validates its input.
+- The stage is throttled to 10 rps burst and 5 rps steady.
+- Access logs are JSON, kept 7 days.
+- The Lambda's IAM role is scoped to exact ARNs with no wildcards.
+
+**Same-origin design, so no CORS.** The dashboard calls the relative path `/api`, and whichever host serves it forwards `/api/*` to API Gateway (Vercel rewrites, CloudFront behaviour, or the Vite dev proxy). With no `Access-Control-Allow-Origin` anywhere, browsers refuse cross-site calls by default. That is stricter than a CORS allow-list.
+
+**Dashboard.** React + Vite + Leaflet, dark ops-console style. OpenStreetMap tiles are darkened with a CSS filter and the OSM attribution is kept.
+- **Map:** wards are drawn as approximate Voronoi cells around the centroids (no official boundaries are in the data) and coloured by flood risk or by hospital access. SEVERE and CUT_OFF wards pulse. Hospitals grey out when offline.
+- **Ward panel:** probability gauge, normal vs flood route with a "rerouted" tag, rain and water level, and a 24 h sparkline.
+- **KPI cards:** high-risk wards, wards more than 30 min from care, hospitals offline, average ETA.
+- **Alert feed** of state changes.
+- **Operator panel:** simulate sensors → run cycle, plus email subscribe.
+- Polls every 30 s. Bundle size: 98 KB of JS gzipped, plus self-hosted Latin fonts.
+
+**Hosting decision.** The plan was a private S3 bucket + CloudFront (OAC). CloudFront refused: *"Your account must be verified before you can add new CloudFront resources"*, an AWS-side restriction on new accounts. Under the project's rule of not working around account restrictions, the dashboard is hosted on Vercel's free tier, which serves the static build and proxies `/api/*` to API Gateway. Every backend component stays on AWS. The CloudFront stack is written and unit-tested, and becomes a one-command switch (`deploy-web`) once AWS verifies the account.
