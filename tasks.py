@@ -366,7 +366,7 @@ def task_subscribe() -> None:
 
 API_STACK = "CivicShield-Api"
 WEB_STACK = "CivicShield-Web"
-ALL_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK, WEB_STACK)
+AWS_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK)  # + WEB_STACK with CloudFront
 
 
 def _npm() -> str:
@@ -395,10 +395,11 @@ def task_web_build() -> None:
 
 
 def task_deploy_web() -> None:
-    """Build the dashboard and deploy S3 + CloudFront (invalidates the cache)."""
+    """CloudFront hosting (needs AWS account verification): build + deploy S3 + CloudFront."""
     need_venv()
     task_web_build()
-    _cdk("deploy", WEB_STACK, "--require-approval", "never", *_extra_args())
+    _cdk("deploy", WEB_STACK, "-c", "hosting=cloudfront", "--require-approval", "never",
+         *_extra_args())  # fmt: skip
     task_url()
 
 
@@ -422,22 +423,25 @@ def task_web_dev() -> None:
 
 
 def task_url() -> None:
-    """Print the dashboard URL."""
+    """Print the API URL (and the CloudFront URL if that stack is deployed)."""
     aws = tool("aws")
-    run(aws, "ssm", "get-parameter", "--name", "/civicshield/web/url",
-        "--query", "Parameter.Value", "--output", "text")  # fmt: skip
+    run(aws, "cloudformation", "describe-stacks", "--stack-name", API_STACK, "--query",
+        "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue", "--output", "text")  # fmt: skip
+    run(aws, "ssm", "get-parameter", "--name", "/civicshield/web/url", "--query",
+        "Parameter.Value", "--output", "text", check=False)  # fmt: skip
 
 
 def task_deploy() -> None:
-    """Deploy everything from a fresh clone: model, all stacks, static data, demo key."""
+    """Deploy all AWS stacks from a fresh clone: data, model, pipeline, API, demo key."""
     need_venv()
     task_web_build()
     _cdk("deploy", DATA_STACK, "--require-approval", "never")
     task_seed()
     task_upload_model()
-    _cdk("deploy", *ALL_STACKS[1:], "--require-approval", "never", "--concurrency", "2")
+    _cdk("deploy", *AWS_STACKS[1:], "--require-approval", "never", "--concurrency", "2")
     task_api_key()
-    task_url()
+    task_vercel_config()
+    print("\nAWS is up. Dashboard: Vercel builds web/ on every push to main (see README).")
 
 
 def task_sim_setup() -> None:

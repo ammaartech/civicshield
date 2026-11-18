@@ -50,13 +50,18 @@ api = ApiStack(
     description="CivicShield HTTP API + api Lambda",
 )
 
-WebStack(
-    app,
-    "CivicShield-Web",
-    env=env,
-    api_domain=api.api_domain,
-    description="CivicShield dashboard: private S3 + CloudFront (OAC), /api/* to the HTTP API",
-)
+# Dashboard hosting. Default "vercel": Vercel serves web/ and proxies /api/* to the
+# HTTP API (web/vercel.json), because CloudFront needs AWS account verification on
+# this account. Once verified, `-c hosting=cloudfront` adds the all-AWS web stack
+# (private S3 + CloudFront OAC), already written and tested.
+if app.node.try_get_context("hosting") == "cloudfront":
+    WebStack(
+        app,
+        "CivicShield-Web",
+        env=env,
+        api_domain=api.api_domain,
+        description="CivicShield dashboard: private S3 + CloudFront (OAC), /api/* to the HTTP API",
+    )
 
 apply_tags(app)
 app.synth()
