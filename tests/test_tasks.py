@@ -42,8 +42,35 @@ def test_profile_override_is_explicit() -> None:
 
 
 def test_expected_tasks_registered() -> None:
-    expected = {"setup", "test", "lint", "fmt", "cost", "preflight", "bootstrap"}
+    expected = {"setup", "test", "lint", "fmt", "cost", "preflight", "bootstrap", "scan-secrets"}
     assert expected <= set(tasks.TASKS)
+
+
+# Fake secrets are built at runtime so this file never trips the scanner itself.
+FAKE_KEY_ID = "AKIA" + "Z" * 16
+FAKE_PEM = "-----BEGIN RSA " + "PRIVATE KEY-----"
+
+
+def test_scanner_flags_secret_content() -> None:
+    assert tasks.find_secrets("app.py", f"key = '{FAKE_KEY_ID}'")
+    assert tasks.find_secrets("cert.txt", FAKE_PEM)
+    assert tasks.find_secrets("cfg.ini", "aws_secret_access_key = " + "x" * 40)
+
+
+def test_scanner_blocks_secret_file_types() -> None:
+    for path in [".env", "web/.env.local", "simulator/certs/device.pem.key", "a/b.pfx",
+                 "civicshield-dev_credentials.csv", ".claude/settings.local.json"]:  # fmt: skip
+        assert tasks.find_secrets(path, ""), path
+
+
+def test_scanner_allows_normal_files() -> None:
+    assert tasks.find_secrets("src/handler.py", "region = 'ap-south-1'\nkey = 'ward_id'") == []
+    assert tasks.find_secrets("docs/keys.md", "") == []
+
+
+def test_repo_itself_is_clean() -> None:
+    res = _run_tasks("scan-secrets")
+    assert res.returncode == 0, res.stdout
 
 
 def test_missing_optional_tool_returns_none() -> None:

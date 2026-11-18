@@ -16,6 +16,7 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | tests | `py tasks.py test` | `make test` |
 | lint / auto-format | `py tasks.py lint` / `py tasks.py fmt` | `make lint` / `make fmt` |
 | month-to-date cost | `py tasks.py cost` | `make cost` |
+| scan for secrets | `py tasks.py scan-secrets` | `make scan-secrets` |
 
 You never need to activate the venv: `tasks.py` always uses `.venv` directly.
 
@@ -42,7 +43,7 @@ aws configure --profile civicshield
 ```
 `tasks.py` always uses profile `civicshield` in `ap-south-1` and ignores `AWS_ACCESS_KEY_ID`/`AWS_PROFILE` from your shell, so it cannot hit a different AWS account by accident. If your local profile has another name, set `CIVICSHIELD_AWS_PROFILE`.
 
-Never commit credentials. `.gitignore` already blocks `.env`, `*.pem`, `*.key`, certs and `*credentials*.csv`.
+Never commit credentials. `.gitignore` already blocks `.env`, `*.pem`, `*.key`, certs and `*credentials*.csv`, and `setup` installs a git pre-commit hook that refuses any commit containing AWS keys, private keys, GitHub tokens or those file types. CI runs the same scan.
 
 ### 3. Set up and check
 ```sh

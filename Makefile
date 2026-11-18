@@ -1,7 +1,7 @@
 # Thin wrapper for macOS/Linux. All logic lives in tasks.py so Windows
 # teammates get identical behaviour with `py tasks.py <task>` (no make needed).
 PYTHON ?= python3
-TASKS := help setup test lint fmt cost preflight bootstrap
+TASKS := help setup test lint fmt cost preflight bootstrap scan-secrets
 
 .PHONY: $(TASKS)
 .DEFAULT_GOAL := help

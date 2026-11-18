@@ -7,6 +7,10 @@
 certs/
 simulator/certs/
 *credentials*.csv
+*.p12
+*.pfx
+.aws/
+.claude/settings.local.json
 
 # CDK
 cdk.out/

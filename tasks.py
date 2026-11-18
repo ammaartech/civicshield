@@ -14,6 +14,7 @@ profile, set CIVICSHIELD_AWS_PROFILE.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -124,6 +125,52 @@ def _python312() -> list[str]:
     )
 
 
+# ---------------------------------------------------------------- secret scanning
+# Patterns are assembled from pieces so this file never matches itself.
+SECRET_PATTERNS = {
+    "AWS access key ID": re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+    "AWS secret key assignment": re.compile(r"(?i)aws_secret_access_key\s*[=:]\s*\S{20,}"),
+    "private key": re.compile("-----BEGIN [A-Z ]*" + "PRIVATE KEY-----"),
+    "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,})\b"),
+}
+BLOCKED_FILES = re.compile(
+    r"(?i)(^|/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx)|[^/]*credentials[^/]*\.csv"
+    r"|\.aws/credentials|settings\.local\.json)$"
+)
+_HOOK_MARKER = "civicshield-secret-scan"
+
+
+def find_secrets(path: str, text: str) -> list[str]:
+    """Problems for one file: a blocked file name, or secret-looking content."""
+    problems = [f"{path}: file type must never be committed"] if BLOCKED_FILES.search(path) else []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        problems += [f"{path}:{lineno}: {name}" for name, rx in SECRET_PATTERNS.items()
+                     if rx.search(line)]  # fmt: skip
+    return problems
+
+
+def _install_pre_commit_hook() -> None:
+    hooks = ROOT / ".git" / "hooks"
+    if not hooks.is_dir():
+        return
+    hook = hooks / "pre-commit"
+    if hook.exists() and _HOOK_MARKER not in hook.read_text(errors="replace"):
+        print(f"Existing {hook} left untouched; add `tasks.py scan-secrets --staged` to it.")
+        return
+    py, script = VENV_PY.as_posix(), (ROOT / "tasks.py").as_posix()
+    body = (
+        f"#!/bin/sh\n# {_HOOK_MARKER}: installed by `tasks.py setup`; blocks secrets.\n"
+        f'PY="{py}"\n'
+        'if [ ! -x "$PY" ]; then echo "pre-commit: .venv missing, run setup"; exit 1; fi\n'
+        f'exec "$PY" "{script}" scan-secrets --staged\n'
+    )
+    # open(newline=) rather than write_text(newline=): tasks.py must run on Python < 3.10 too.
+    with open(hook, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(body)
+    hook.chmod(0o755)
+    print(f"Installed secret-scan pre-commit hook: {hook}")
+
+
 def _aws_account(aws: str) -> str:
     arn = run(aws, "sts", "get-caller-identity", "--query", "Arn", "--output", "text", capture=True)
     if arn.endswith(":root"):
@@ -149,7 +196,27 @@ def task_setup() -> None:
         run(str(VENV_PY), "-m", "ensurepip", "--upgrade", capture=True)
         run(str(VENV_PY), "-m", "pip", "install", "--upgrade", "pip")
         run(str(VENV_PY), "-m", "pip", "install", "-r", req)
+    _install_pre_commit_hook()
     print(f"\nReady. Interpreter: {VENV_PY}")
+
+
+def task_scan_secrets() -> None:
+    """Block secrets: scans tracked files (or staged ones with --staged)."""
+    if "--staged" in sys.argv:
+        args = ["diff", "--cached", "--name-only", "--diff-filter=ACMR"]
+    else:
+        args = ["ls-files"]
+    paths = run("git", *args, capture=True, echo=False).splitlines()
+    problems: list[str] = []
+    for path in paths:
+        # Read what git will store (the index), not the working copy.
+        blob = subprocess.run(["git", "show", f":{path}"], cwd=ROOT, capture_output=True)
+        problems += find_secrets(path, blob.stdout.decode("utf-8", errors="replace"))
+    if problems:
+        print("Possible secrets found; commit/push blocked:", *problems, sep="\n  ")
+        print("Remove them (keep secrets in SSM Parameter Store or ~/.aws), then retry.")
+        sys.exit(1)
+    print(f"scan-secrets: {len(paths)} file(s) clean")
 
 
 def task_test() -> None:
