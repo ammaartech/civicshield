@@ -2,7 +2,7 @@
 
 AWS-based, AI-powered urban flood impact and emergency healthcare accessibility prediction for Bengaluru (BNMIT Cloud Computing mini project).
 
-Status: **Phase 0 (pre-flight) done.** Full deploy, demo, teardown and cost docs land in Phase 6. `CLAUDE.md` is the build spec.
+Status: **Phase 1 (data + storage) done**: `CivicShield-Data` stack deployed (S3 data bucket, DynamoDB `WardRisk` / `CycleRuns`, SSM config) and static ward/hospital/graph data seeded. Full deploy, demo, teardown and cost docs land in Phase 6. `CLAUDE.md` is the build spec.
 
 ## Getting started
 
@@ -17,6 +17,10 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | lint / auto-format | `py tasks.py lint` / `py tasks.py fmt` | `make lint` / `make fmt` |
 | month-to-date cost | `py tasks.py cost` | `make cost` |
 | scan for secrets | `py tasks.py scan-secrets` | `make scan-secrets` |
+| regenerate `graph.json` from `wards.json` | `py tasks.py build-graph` | `make build-graph` |
+| CDK synth / diff (no AWS changes) | `py tasks.py synth` / `py tasks.py diff` | `make synth` / `make diff` |
+| deploy data stack + seed static data | `py tasks.py deploy-data` | `make deploy-data` |
+| re-upload static data only | `py tasks.py seed` | `make seed` |
 
 You never need to activate the venv: `tasks.py` always uses `.venv` directly.
 

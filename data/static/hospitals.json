@@ -1,0 +1,16 @@
+{
+  "source": "fictional, for academic demo",
+  "notes": "Generic placeholder hospitals placed near ward centroids. Names are invented and do not refer to real hospitals. Several sit in flood-prone wards on purpose, so the demo can show a hospital going offline and patients being rerouted.",
+  "hospitals": [
+    {"hospital_id": "H-MAJESTIC",        "name": "Central General Hospital (demo)",        "type": "general",        "beds": 600, "ward_id": "MAJESTIC",        "lat": 12.9745, "lon": 77.5735},
+    {"hospital_id": "H-JAYANAGAR",       "name": "South City Multispeciality (demo)",      "type": "multispeciality", "beds": 350, "ward_id": "JAYANAGAR",       "lat": 12.9271, "lon": 77.5920},
+    {"hospital_id": "H-MALLESHWARAM",    "name": "West Ridge Hospital (demo)",             "type": "multispeciality", "beds": 300, "ward_id": "MALLESHWARAM",    "lat": 13.0050, "lon": 77.5660},
+    {"hospital_id": "H-HEBBAL",          "name": "Lakeside North Hospital (demo)",         "type": "trauma",          "beds": 250, "ward_id": "HEBBAL",          "lat": 13.0340, "lon": 77.5990},
+    {"hospital_id": "H-YELAHANKA",       "name": "North District Hospital (demo)",         "type": "general",        "beds": 200, "ward_id": "YELAHANKA",       "lat": 13.0985, "lon": 77.5940},
+    {"hospital_id": "H-INDIRANAGAR",     "name": "East Central Multispeciality (demo)",    "type": "multispeciality", "beds": 280, "ward_id": "INDIRANAGAR",     "lat": 12.9800, "lon": 77.6390},
+    {"hospital_id": "H-KORAMANGALA",     "name": "Valley Trauma Centre (demo)",            "type": "trauma",          "beds": 220, "ward_id": "KORAMANGALA",     "lat": 12.9335, "lon": 77.6265},
+    {"hospital_id": "H-BELLANDUR",       "name": "Outer Ring Road Hospital (demo)",        "type": "multispeciality", "beds": 180, "ward_id": "BELLANDUR",       "lat": 12.9320, "lon": 77.6760},
+    {"hospital_id": "H-WHITEFIELD",      "name": "East End General Hospital (demo)",       "type": "general",        "beds": 240, "ward_id": "WHITEFIELD",      "lat": 12.9715, "lon": 77.7480},
+    {"hospital_id": "H-ELECTRONIC_CITY", "name": "South Tech Park Hospital (demo)",        "type": "general",        "beds": 160, "ward_id": "ELECTRONIC_CITY", "lat": 12.8470, "lon": 77.6580}
+  ]
+}

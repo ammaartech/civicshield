@@ -57,7 +57,9 @@ def build_env(base: Mapping[str, str]) -> dict[str, str]:
     env["AWS_REGION"] = env["AWS_DEFAULT_REGION"] = REGION
     env["AWS_PAGER"] = ""
     env["PYTHONUTF8"] = "1"
-    env["PATH"] = os.pathsep.join([str(VENV_PY.parent), base.get("PATH", "")])
+    # venv first (so `python` is the venv), per-user tool dirs last (jsii needs `node`).
+    extra = [str(d) for d in _FALLBACK_DIRS if d.is_dir()]
+    env["PATH"] = os.pathsep.join([str(VENV_PY.parent), base.get("PATH", ""), *extra])
     return env
 
 
@@ -241,6 +243,43 @@ def task_fmt() -> None:
 def task_cost() -> None:
     """Month-to-date cost report (credits excluded)."""
     run(need_venv(), str(ROOT / "scripts" / "cost_report.py"))
+
+
+DATA_STACK = "CivicShield-Data"
+
+
+def _cdk(*args: str) -> None:
+    tool("node")  # jsii (Python CDK) needs Node; fail early with an install hint
+    run(tool("cdk"), *args)
+
+
+def task_build_graph() -> None:
+    """Regenerate data/static/graph.json from wards.json."""
+    run(need_venv(), str(ROOT / "scripts" / "build_graph.py"))
+
+
+def task_synth() -> None:
+    """Synthesize all CDK stacks into cdk.out (no AWS changes)."""
+    need_venv()
+    _cdk("synth", "--quiet")
+
+
+def task_diff() -> None:
+    """Show what a deploy would change (read-only)."""
+    need_venv()
+    _cdk("diff")
+
+
+def task_seed() -> None:
+    """Upload data/static/*.json to the data bucket (static/)."""
+    run(need_venv(), str(ROOT / "scripts" / "seed_static.py"))
+
+
+def task_deploy_data() -> None:
+    """Deploy the data stack (S3, DynamoDB, SSM), then seed static data."""
+    need_venv()
+    _cdk("deploy", DATA_STACK, "--require-approval", "never")
+    task_seed()
 
 
 def task_preflight() -> None:

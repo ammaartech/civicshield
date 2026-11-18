@@ -1,0 +1,488 @@
+{
+  "source": "derived from wards.json by scripts/build_graph.py",
+  "method": "4-nearest-neighbour ward adjacency (undirected); base_minutes = max(4, haversine_km / 20 km/h * 60)",
+  "speed_kmh": 20.0,
+  "min_minutes": 4.0,
+  "edges": [
+    {
+      "a": "BANASHANKARI",
+      "b": "CHAMRAJPET",
+      "km": 3.97,
+      "base_minutes": 11.9
+    },
+    {
+      "a": "BANASHANKARI",
+      "b": "JAYANAGAR",
+      "km": 5.09,
+      "base_minutes": 15.3
+    },
+    {
+      "a": "BANASHANKARI",
+      "b": "KENGERI",
+      "km": 6.88,
+      "base_minutes": 20.6
+    },
+    {
+      "a": "BANASHANKARI",
+      "b": "MAJESTIC",
+      "km": 6.28,
+      "base_minutes": 18.8
+    },
+    {
+      "a": "BANASHANKARI",
+      "b": "VIJAYANAGAR",
+      "km": 5.37,
+      "base_minutes": 16.1
+    },
+    {
+      "a": "BANASWADI",
+      "b": "HENNUR",
+      "km": 2.25,
+      "base_minutes": 6.7
+    },
+    {
+      "a": "BANASWADI",
+      "b": "INDIRANAGAR",
+      "km": 4.14,
+      "base_minutes": 12.4
+    },
+    {
+      "a": "BANASWADI",
+      "b": "KR_PURAM",
+      "km": 4.74,
+      "base_minutes": 14.2
+    },
+    {
+      "a": "BANASWADI",
+      "b": "MAHADEVAPURA",
+      "km": 4.92,
+      "base_minutes": 14.8
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "ELECTRONIC_CITY",
+      "km": 9.68,
+      "base_minutes": 29.0
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "HSR_LAYOUT",
+      "km": 3.96,
+      "base_minutes": 11.9
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "KORAMANGALA",
+      "km": 5.87,
+      "base_minutes": 17.6
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "MARATHAHALLI",
+      "km": 3.84,
+      "base_minutes": 11.5
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "SARJAPUR_ROAD",
+      "km": 2.38,
+      "base_minutes": 7.1
+    },
+    {
+      "a": "BELLANDUR",
+      "b": "VARTHUR",
+      "km": 7.57,
+      "base_minutes": 22.7
+    },
+    {
+      "a": "BTM_LAYOUT",
+      "b": "ELECTRONIC_CITY",
+      "km": 9.62,
+      "base_minutes": 28.9
+    },
+    {
+      "a": "BTM_LAYOUT",
+      "b": "HSR_LAYOUT",
+      "km": 4.08,
+      "base_minutes": 12.2
+    },
+    {
+      "a": "BTM_LAYOUT",
+      "b": "JAYANAGAR",
+      "km": 2.0,
+      "base_minutes": 6.0
+    },
+    {
+      "a": "BTM_LAYOUT",
+      "b": "KORAMANGALA",
+      "km": 2.59,
+      "base_minutes": 7.8
+    },
+    {
+      "a": "BTM_LAYOUT",
+      "b": "SHANTHINAGAR",
+      "km": 4.64,
+      "base_minutes": 13.9
+    },
+    {
+      "a": "CHAMRAJPET",
+      "b": "JAYANAGAR",
+      "km": 4.81,
+      "base_minutes": 14.4
+    },
+    {
+      "a": "CHAMRAJPET",
+      "b": "KENGERI",
+      "km": 9.73,
+      "base_minutes": 29.2
+    },
+    {
+      "a": "CHAMRAJPET",
+      "b": "MAJESTIC",
+      "km": 2.33,
+      "base_minutes": 7.0
+    },
+    {
+      "a": "CHAMRAJPET",
+      "b": "SHANTHINAGAR",
+      "km": 3.68,
+      "base_minutes": 11.1
+    },
+    {
+      "a": "CHAMRAJPET",
+      "b": "VIJAYANAGAR",
+      "km": 3.76,
+      "base_minutes": 11.3
+    },
+    {
+      "a": "ELECTRONIC_CITY",
+      "b": "HSR_LAYOUT",
+      "km": 7.51,
+      "base_minutes": 22.5
+    },
+    {
+      "a": "ELECTRONIC_CITY",
+      "b": "SARJAPUR_ROAD",
+      "km": 7.84,
+      "base_minutes": 23.5
+    },
+    {
+      "a": "HEBBAL",
+      "b": "HENNUR",
+      "km": 4.6,
+      "base_minutes": 13.8
+    },
+    {
+      "a": "HEBBAL",
+      "b": "JAKKUR",
+      "km": 4.86,
+      "base_minutes": 14.6
+    },
+    {
+      "a": "HEBBAL",
+      "b": "MALLESHWARAM",
+      "km": 5.08,
+      "base_minutes": 15.2
+    },
+    {
+      "a": "HEBBAL",
+      "b": "RT_NAGAR",
+      "km": 1.63,
+      "base_minutes": 4.9
+    },
+    {
+      "a": "HEBBAL",
+      "b": "YELAHANKA",
+      "km": 7.22,
+      "base_minutes": 21.7
+    },
+    {
+      "a": "HENNUR",
+      "b": "INDIRANAGAR",
+      "km": 5.74,
+      "base_minutes": 17.2
+    },
+    {
+      "a": "HENNUR",
+      "b": "JAKKUR",
+      "km": 6.4,
+      "base_minutes": 19.2
+    },
+    {
+      "a": "HENNUR",
+      "b": "KR_PURAM",
+      "km": 6.58,
+      "base_minutes": 19.7
+    },
+    {
+      "a": "HENNUR",
+      "b": "RT_NAGAR",
+      "km": 4.91,
+      "base_minutes": 14.7
+    },
+    {
+      "a": "HENNUR",
+      "b": "YELAHANKA",
+      "km": 9.12,
+      "base_minutes": 27.4
+    },
+    {
+      "a": "HSR_LAYOUT",
+      "b": "KORAMANGALA",
+      "km": 3.61,
+      "base_minutes": 10.8
+    },
+    {
+      "a": "HSR_LAYOUT",
+      "b": "SARJAPUR_ROAD",
+      "km": 4.29,
+      "base_minutes": 12.9
+    },
+    {
+      "a": "INDIRANAGAR",
+      "b": "KORAMANGALA",
+      "km": 5.12,
+      "base_minutes": 15.4
+    },
+    {
+      "a": "INDIRANAGAR",
+      "b": "MAHADEVAPURA",
+      "km": 5.35,
+      "base_minutes": 16.0
+    },
+    {
+      "a": "INDIRANAGAR",
+      "b": "MG_ROAD",
+      "km": 3.72,
+      "base_minutes": 11.2
+    },
+    {
+      "a": "INDIRANAGAR",
+      "b": "SHANTHINAGAR",
+      "km": 5.23,
+      "base_minutes": 15.7
+    },
+    {
+      "a": "JAKKUR",
+      "b": "RT_NAGAR",
+      "km": 6.49,
+      "base_minutes": 19.5
+    },
+    {
+      "a": "JAKKUR",
+      "b": "YELAHANKA",
+      "km": 2.74,
+      "base_minutes": 8.2
+    },
+    {
+      "a": "JAYANAGAR",
+      "b": "KORAMANGALA",
+      "km": 3.52,
+      "base_minutes": 10.5
+    },
+    {
+      "a": "JAYANAGAR",
+      "b": "SHANTHINAGAR",
+      "km": 3.54,
+      "base_minutes": 10.6
+    },
+    {
+      "a": "KENGERI",
+      "b": "RAJAJINAGAR",
+      "km": 11.04,
+      "base_minutes": 33.1
+    },
+    {
+      "a": "KENGERI",
+      "b": "VIJAYANAGAR",
+      "km": 8.04,
+      "base_minutes": 24.1
+    },
+    {
+      "a": "KORAMANGALA",
+      "b": "MG_ROAD",
+      "km": 4.89,
+      "base_minutes": 14.7
+    },
+    {
+      "a": "KORAMANGALA",
+      "b": "SARJAPUR_ROAD",
+      "km": 7.3,
+      "base_minutes": 21.9
+    },
+    {
+      "a": "KORAMANGALA",
+      "b": "SHANTHINAGAR",
+      "km": 3.73,
+      "base_minutes": 11.2
+    },
+    {
+      "a": "KR_PURAM",
+      "b": "MAHADEVAPURA",
+      "km": 2.16,
+      "base_minutes": 6.5
+    },
+    {
+      "a": "KR_PURAM",
+      "b": "MARATHAHALLI",
+      "km": 5.63,
+      "base_minutes": 16.9
+    },
+    {
+      "a": "KR_PURAM",
+      "b": "WHITEFIELD",
+      "km": 7.27,
+      "base_minutes": 21.8
+    },
+    {
+      "a": "MAHADEVAPURA",
+      "b": "MARATHAHALLI",
+      "km": 3.77,
+      "base_minutes": 11.3
+    },
+    {
+      "a": "MAHADEVAPURA",
+      "b": "WHITEFIELD",
+      "km": 6.94,
+      "base_minutes": 20.8
+    },
+    {
+      "a": "MAJESTIC",
+      "b": "MALLESHWARAM",
+      "km": 3.03,
+      "base_minutes": 9.1
+    },
+    {
+      "a": "MAJESTIC",
+      "b": "MG_ROAD",
+      "km": 3.83,
+      "base_minutes": 11.5
+    },
+    {
+      "a": "MAJESTIC",
+      "b": "RAJAJINAGAR",
+      "km": 2.58,
+      "base_minutes": 7.8
+    },
+    {
+      "a": "MAJESTIC",
+      "b": "SHANTHINAGAR",
+      "km": 3.66,
+      "base_minutes": 11.0
+    },
+    {
+      "a": "MAJESTIC",
+      "b": "VIJAYANAGAR",
+      "km": 4.19,
+      "base_minutes": 12.6
+    },
+    {
+      "a": "MALLESHWARAM",
+      "b": "PEENYA",
+      "km": 5.6,
+      "base_minutes": 16.8
+    },
+    {
+      "a": "MALLESHWARAM",
+      "b": "RAJAJINAGAR",
+      "km": 1.86,
+      "base_minutes": 5.6
+    },
+    {
+      "a": "MALLESHWARAM",
+      "b": "RT_NAGAR",
+      "km": 3.86,
+      "base_minutes": 11.6
+    },
+    {
+      "a": "MALLESHWARAM",
+      "b": "VIJAYANAGAR",
+      "km": 4.86,
+      "base_minutes": 14.6
+    },
+    {
+      "a": "MALLESHWARAM",
+      "b": "YESHWANTHPUR",
+      "km": 2.75,
+      "base_minutes": 8.2
+    },
+    {
+      "a": "MARATHAHALLI",
+      "b": "SARJAPUR_ROAD",
+      "km": 5.36,
+      "base_minutes": 16.1
+    },
+    {
+      "a": "MARATHAHALLI",
+      "b": "VARTHUR",
+      "km": 5.34,
+      "base_minutes": 16.0
+    },
+    {
+      "a": "MARATHAHALLI",
+      "b": "WHITEFIELD",
+      "km": 5.49,
+      "base_minutes": 16.5
+    },
+    {
+      "a": "MG_ROAD",
+      "b": "SHANTHINAGAR",
+      "km": 2.31,
+      "base_minutes": 6.9
+    },
+    {
+      "a": "PEENYA",
+      "b": "RAJAJINAGAR",
+      "km": 5.48,
+      "base_minutes": 16.4
+    },
+    {
+      "a": "PEENYA",
+      "b": "VIJAYANAGAR",
+      "km": 6.45,
+      "base_minutes": 19.4
+    },
+    {
+      "a": "PEENYA",
+      "b": "YESHWANTHPUR",
+      "km": 3.36,
+      "base_minutes": 10.1
+    },
+    {
+      "a": "RAJAJINAGAR",
+      "b": "VIJAYANAGAR",
+      "km": 3.0,
+      "base_minutes": 9.0
+    },
+    {
+      "a": "RAJAJINAGAR",
+      "b": "YESHWANTHPUR",
+      "km": 3.64,
+      "base_minutes": 10.9
+    },
+    {
+      "a": "RT_NAGAR",
+      "b": "YELAHANKA",
+      "km": 8.83,
+      "base_minutes": 26.5
+    },
+    {
+      "a": "RT_NAGAR",
+      "b": "YESHWANTHPUR",
+      "km": 4.81,
+      "base_minutes": 14.4
+    },
+    {
+      "a": "SARJAPUR_ROAD",
+      "b": "VARTHUR",
+      "km": 7.35,
+      "base_minutes": 22.1
+    },
+    {
+      "a": "VARTHUR",
+      "b": "WHITEFIELD",
+      "km": 3.26,
+      "base_minutes": 9.8
+    }
+  ]
+}

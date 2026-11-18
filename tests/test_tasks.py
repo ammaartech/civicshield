@@ -28,7 +28,7 @@ def test_env_pins_profile_and_region() -> None:
     env = tasks.build_env(base)
     assert env["AWS_PROFILE"] == "civicshield"
     assert env["AWS_REGION"] == env["AWS_DEFAULT_REGION"] == "ap-south-1"
-    assert env["PATH"].split(os.pathsep) == [str(tasks.VENV_PY.parent), "orig"]
+    assert env["PATH"].split(os.pathsep)[:2] == [str(tasks.VENV_PY.parent), "orig"]
 
 
 def test_env_drops_exported_credentials() -> None:
