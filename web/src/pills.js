@@ -1,4 +1,4 @@
-// Direction-aware pill fill (after zel's header pills): a cobalt disc grows from
+// Direction-aware pill fill (after zel's header pills): an accent-coloured disc grows from
 // where the pointer enters a .pill and drains back toward where it leaves.
 // One delegated listener pair for the whole page; CSS does the animation.
 

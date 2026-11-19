@@ -1,18 +1,18 @@
-// Colour language shared by the map, legend and panels.
-// Flood risk reads as water depth: pale lavender -> cobalt -> deep navy.
-// Hospital access is the alarm scale: calm -> amber -> orange -> red.
+// Colour language shared by the map, legend and panels (palette: forest & sage).
+// Flood risk reads as water depth: pale blue -> steel blue -> deep navy, which
+// stands apart from the green UI accent. Hospital access is the alarm scale.
 export const LEVEL_COLORS = {
-  LOW: "#c4cbf2",
-  MEDIUM: "#8798ff",
-  HIGH: "#3a52ff",
-  SEVERE: "#0d1a8f",
+  LOW: "#d6e2f0",
+  MEDIUM: "#7fa3cf",
+  HIGH: "#2f5f9e",
+  SEVERE: "#12305c",
 };
 
 export const ACCESS_COLORS = {
-  GOOD: "#c4cbf2",
+  GOOD: "#dfe7dc",
   STRAINED: "#f1b93a",
   CRITICAL: "#ec7a32",
-  CUT_OFF: "#e5484d",
+  CUT_OFF: "#d64545",
 };
 
 export const LEVEL_ORDER = ["LOW", "MEDIUM", "HIGH", "SEVERE"];

@@ -9,7 +9,7 @@ const OSM_ATTR =
 
 function styleFor(ward, mode, isSelected) {
   if (!ward?.level) {
-    return { color: "#ffffff", weight: 1, fillColor: "#c4cbf2", fillOpacity: 0.25 };
+    return { color: "#ffffff", weight: 1, fillColor: "#d6e2f0", fillOpacity: 0.25 };
   }
   const color = mode === "risk" ? LEVEL_COLORS[ward.level] : ACCESS_COLORS[ward.access];
   const calm = mode === "risk" ? ward.level === "LOW" : ward.access === "GOOD";
