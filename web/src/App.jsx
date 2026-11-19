@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { ago, fmtTime } from "./theme.js";
 import MapView from "./components/MapView.jsx";
@@ -9,6 +9,20 @@ import Operator from "./components/Operator.jsx";
 import Legend from "./components/Legend.jsx";
 
 const POLL_MS = 30_000;
+
+// Keeps the rest of the dashboard usable if one panel (e.g. the map) throws.
+class Guard extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return <div className="map-loading">{this.props.label} failed: {String(this.state.error.message)}</div>;
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [wards, setWards] = useState([]);
@@ -103,13 +117,15 @@ export default function App() {
       <main className="grid">
         <section className="map-wrap" aria-label="Ward map">
           {loading && <div className="map-loading">Loading live ward state…</div>}
-          <MapView
-            wards={wards}
-            hospitals={hospitals}
-            mode={mode}
-            selected={selected}
-            onSelect={setSelected}
-          />
+          <Guard label="Map">
+            <MapView
+              wards={wards}
+              hospitals={hospitals}
+              mode={mode}
+              selected={selected}
+              onSelect={setSelected}
+            />
+          </Guard>
           <Legend mode={mode} />
           <p className="map-note">Ward shapes are approximate cells around ward centres.</p>
         </section>

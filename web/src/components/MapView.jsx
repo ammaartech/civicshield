@@ -19,11 +19,14 @@ function styleFor(ward, mode, isSelected) {
     fillColor: color,
     fillOpacity: calm ? 0.28 : 0.55,
     dashArray: mode === "access" && ward.access === "CUT_OFF" ? "6 4" : null,
-    className:
-      (mode === "risk" && ward.level === "SEVERE") || (mode === "access" && ward.access === "CUT_OFF")
-        ? "cell cell--alarm"
-        : "cell",
+    className: isAlarm(ward, mode) ? "cell cell--alarm" : "cell",
   };
+}
+
+// SEVERE wards (risk view) and CUT_OFF wards (access view) pulse.
+function isAlarm(ward, mode) {
+  if (!ward?.level) return false;
+  return mode === "risk" ? ward.level === "SEVERE" : ward.access === "CUT_OFF";
 }
 
 function hospitalIcon(h) {
@@ -94,8 +97,8 @@ export default function MapView({ wards, hospitals, mode, selected, onSelect }) 
     });
     // Leaflet's setStyle ignores className; toggle the alarm class on the paths directly.
     cellLayer.current?.eachLayer((layer) => {
-      const s = styleFor(state.current.wards[layer.feature.properties.ward_id], mode, false);
-      layer.getElement()?.classList.toggle("cell--alarm", s.className.includes("alarm"));
+      const ward = state.current.wards[layer.feature.properties.ward_id];
+      layer.getElement()?.classList.toggle("cell--alarm", isAlarm(ward, mode));
     });
   }, [wards, mode, selected]);
 
