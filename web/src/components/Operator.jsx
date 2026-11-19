@@ -81,7 +81,7 @@ export default function Operator({ onChanged }) {
                 key={s.id}
                 role="radio"
                 aria-checked={scenario === s.id}
-                className={`scenario scenario--${s.id}`}
+                className={`pill scenario scenario--${s.id}`}
                 onClick={() => setScenario(s.id)}
               >
                 <span>{s.label}</span>
@@ -91,14 +91,14 @@ export default function Operator({ onChanged }) {
           </div>
           <div className="actions">
             <button
-              className="btn"
+              className="pill"
               disabled={!!busy}
               onClick={() => act("simulate", () => api.simulate(key, scenario))}
             >
               {busy === "simulate" ? "Publishing…" : "1 · Simulate sensors"}
             </button>
             <button
-              className="btn btn--primary"
+              className="pill pill--primary"
               disabled={!!busy}
               onClick={() => act("cycle", () => api.runCycle(key))}
             >
@@ -117,7 +117,7 @@ export default function Operator({ onChanged }) {
             aria-label="Demo key"
             autoComplete="off"
           />
-          <button className="btn" type="submit">Unlock</button>
+          <button className="pill" type="submit">Unlock</button>
         </form>
       )}
 
@@ -130,7 +130,7 @@ export default function Operator({ onChanged }) {
           aria-label="Email for flood alerts"
           required
         />
-        <button className="btn" type="submit" disabled={busy === "subscribe"}>Subscribe</button>
+        <button className="pill" type="submit" disabled={busy === "subscribe"}>Subscribe</button>
       </form>
 
       {msg && <p className={`msg ${msg.ok ? "msg--ok" : "msg--err"}`} role="status">{msg.text}</p>}

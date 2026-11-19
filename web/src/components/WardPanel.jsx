@@ -60,7 +60,7 @@ export default function WardPanel({ ward, hospitalsById, onClose }) {
           <span className="eyebrow">Ward · {ward.ward_id}</span>
           <h2>{ward.name}</h2>
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close ward detail">×</button>
+        <button className="pill pill--icon" onClick={onClose} aria-label="Close ward detail">×</button>
       </header>
 
       {ward.level ? (

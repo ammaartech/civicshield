@@ -9,15 +9,15 @@ const OSM_ATTR =
 
 function styleFor(ward, mode, isSelected) {
   if (!ward?.level) {
-    return { color: "#2a3f63", weight: 1, fillColor: "#0b1628", fillOpacity: 0.35 };
+    return { color: "#ffffff", weight: 1, fillColor: "#c4cbf2", fillOpacity: 0.25 };
   }
   const color = mode === "risk" ? LEVEL_COLORS[ward.level] : ACCESS_COLORS[ward.access];
   const calm = mode === "risk" ? ward.level === "LOW" : ward.access === "GOOD";
   return {
-    color: isSelected ? "#ffffff" : color,
-    weight: isSelected ? 3 : calm ? 1 : 2,
+    color: isSelected ? "#000000" : "#ffffff",
+    weight: isSelected ? 2.5 : 1,
     fillColor: color,
-    fillOpacity: calm ? 0.28 : 0.55,
+    fillOpacity: calm ? 0.4 : 0.78,
     dashArray: mode === "access" && ward.access === "CUT_OFF" ? "6 4" : null,
     className: isAlarm(ward, mode) ? "cell cell--alarm" : "cell",
   };
@@ -32,9 +32,7 @@ function isAlarm(ward, mode) {
 function hospitalIcon(h) {
   return L.divIcon({
     className: "",
-    html: `<div class="hosp ${h.offline ? "hosp--off" : ""}" title="${h.name}">
-             <span class="hosp__cross"></span>
-           </div>`,
+    html: `<div class="hosp ${h.offline ? "hosp--off" : ""}"><span class="hosp__cross"></span></div>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
   });
@@ -51,7 +49,7 @@ export default function MapView({ wards, hospitals, mode, selected, onSelect }) 
   useEffect(() => {
     const m = L.map(el.current, { zoomControl: false, attributionControl: true, minZoom: 10 });
     L.control.zoom({ position: "bottomleft" }).addTo(m);
-    L.tileLayer(OSM, { maxZoom: 17, attribution: OSM_ATTR, className: "tiles-dark" }).addTo(m);
+    L.tileLayer(OSM, { maxZoom: 17, attribution: OSM_ATTR, className: "tiles-light" }).addTo(m);
 
     cellLayer.current = L.geoJSON(cells, {
       style: (f) => {

@@ -1,7 +1,10 @@
 function Kpi({ label, value, unit, tone, detail, delay }) {
   return (
     <div className={`kpi kpi--${tone}`} style={{ animationDelay: `${delay}ms` }}>
-      <span className="kpi__label">{label}</span>
+      <span className="kpi__label">
+        <i className="kpi__dot" aria-hidden="true" />
+        {label}
+      </span>
       <span className="kpi__value">
         {value}
         {unit && <small>{unit}</small>}

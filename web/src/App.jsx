@@ -72,45 +72,68 @@ export default function App() {
   );
   const severe = wards.filter((w) => w.level === "SEVERE").length;
 
+  const offline = hospitals.filter((h) => h.offline).length;
+  const count = (lv) => wards.filter((w) => w.level === lv).length;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const high = count("HIGH");
+  const watch = count("MEDIUM");
+  const reach = offline
+    ? `${plural(offline, "hospital")} offline, patients rerouted.`
+    : "Every hospital is reachable.";
+  const statement = !cycle
+    ? "Waiting for the first prediction cycle."
+    : severe
+      ? `${plural(severe, "ward")} at severe flood risk. ${reach}`
+      : high
+        ? `${plural(high, "ward")} at high flood risk. ${reach}`
+        : watch
+          ? `${plural(watch, "ward")} on flood watch. ${reach}`
+          : `All 30 wards are clear. ${reach}`;
+
   return (
     <div className={`shell ${severe ? "shell--alarm" : ""}`}>
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href="/" aria-label="CivicShield home">
           <svg viewBox="0 0 32 32" className="brand__mark" aria-hidden="true">
             <path d="M16 3 27 7.5v7.8C27 22.4 22.3 27 16 29 9.7 27 5 22.4 5 15.3V7.5z" />
             <path className="brand__wave" d="M9.5 17.5c2.2-2.2 4.3 2.2 6.5 0s4.3 2.2 6.5 0" />
           </svg>
-          <div>
-            <h1>CivicShield</h1>
-            <p>Bengaluru · flood impact &amp; emergency healthcare access</p>
-          </div>
-        </div>
+          <span className="brand__name">CivicShield</span>
+        </a>
 
-        <div className="status">
-          <span className={`pulse ${error ? "pulse--down" : ""}`} aria-hidden="true" />
-          <div>
-            <span className="status__label">{error ? "API unreachable" : "Last cycle"}</span>
-            <span className="status__value">
-              {cycle ? `${fmtTime(cycle.cycle_id)} · ${ago(cycle.cycle_id, now)}` : "—"}
-            </span>
+        <div className="topbar__actions">
+          <div className="pill pill--status" role="status">
+            <span className={`pulse ${error ? "pulse--down" : ""}`} aria-hidden="true" />
+            {error ? (
+              <span>API unreachable</span>
+            ) : (
+              <span>
+                Last cycle <b className="mono">{cycle ? fmtTime(cycle.cycle_id) : "—"}</b>
+                <span className="muted-inline"> · {cycle ? ago(cycle.cycle_id, now) : "never"}</span>
+              </span>
+            )}
           </div>
-          {cycle && (
-            <div className="status__chips">
-              <span className="chip">{cycle.model_source}</span>
-              <span className="chip">weather: {cycle.weather_source}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="toggle" role="tablist" aria-label="Map layer">
-          <button role="tab" aria-selected={mode === "risk"} onClick={() => setMode("risk")}>
-            Flood risk
-          </button>
-          <button role="tab" aria-selected={mode === "access"} onClick={() => setMode("access")}>
-            Hospital access
-          </button>
+          <div className="seg" role="tablist" aria-label="Map layer">
+            <button className="pill" role="tab" aria-selected={mode === "risk"} onClick={() => setMode("risk")}>
+              Flood risk
+            </button>
+            <button className="pill" role="tab" aria-selected={mode === "access"} onClick={() => setMode("access")}>
+              Hospital access
+            </button>
+          </div>
         </div>
       </header>
+
+      <section className="intro">
+        <p className="intro__eyebrow">Bengaluru · 30 wards · updated every 15 minutes</p>
+        <h1 className="intro__statement">{statement}</h1>
+        {cycle && (
+          <p className="intro__meta">
+            Model <span className="mono">{cycle.model_source}</span> · weather{" "}
+            <span className="mono">{cycle.weather_source}</span>
+          </p>
+        )}
+      </section>
 
       <Kpis wards={wards} hospitals={hospitals} cycle={cycle} />
 
@@ -142,8 +165,10 @@ export default function App() {
       </main>
 
       <footer className="foot">
-        Academic demo (BNMIT Cloud Computing). Synthetic model and fictional hospitals: not an
-        official warning system. Polls every 30 s.
+        <span>CivicShield · BNMIT Cloud Computing</span>
+        <span>
+          Academic demo: synthetic model and fictional hospitals, not an official warning system.
+        </span>
       </footer>
     </div>
   );

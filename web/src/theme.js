@@ -1,17 +1,18 @@
 // Colour language shared by the map, legend and panels.
-// Water/risk climbs from calm deep teal to cyan, then breaks into amber and red.
+// Flood risk reads as water depth: pale lavender -> cobalt -> deep navy.
+// Hospital access is the alarm scale: calm -> amber -> orange -> red.
 export const LEVEL_COLORS = {
-  LOW: "#145a6e",
-  MEDIUM: "#2ee6ff",
-  HIGH: "#ffb020",
-  SEVERE: "#ff3b4e",
+  LOW: "#c4cbf2",
+  MEDIUM: "#8798ff",
+  HIGH: "#3a52ff",
+  SEVERE: "#0d1a8f",
 };
 
 export const ACCESS_COLORS = {
-  GOOD: "#2bd99f",
-  STRAINED: "#ffd23f",
-  CRITICAL: "#ff7a1a",
-  CUT_OFF: "#ff3b4e",
+  GOOD: "#c4cbf2",
+  STRAINED: "#f1b93a",
+  CRITICAL: "#ec7a32",
+  CUT_OFF: "#e5484d",
 };
 
 export const LEVEL_ORDER = ["LOW", "MEDIUM", "HIGH", "SEVERE"];
