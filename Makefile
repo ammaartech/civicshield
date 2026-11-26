@@ -3,7 +3,7 @@
 PYTHON ?= python3
 # Extra arguments for a task, e.g. make invoke ARGS="--scenario clear --repeat 5"
 ARGS ?=
-TASKS := help setup test lint fmt cost preflight bootstrap scan-secrets \
+TASKS := help setup test lint fmt cost preflight bootstrap scan-secrets check-commit-msg \
          build-graph synth diff seed deploy-data \
          train evaluate train-sagemaker upload-model deploy-ml invoke \
          deploy-pipeline cycle demo-on demo-off simulate subscribe sim-setup sim \

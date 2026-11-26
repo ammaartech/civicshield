@@ -37,6 +37,11 @@ Work in phases (Section 9). **Stop at the end of every phase**, summarise what y
 - Never commit secrets, keys or `.env` files. Use SSM Parameter Store (Standard tier, free) for config and secrets.
 - Never run `aws iam create-access-key`, never touch the root user, never change billing or account settings.
 
+### Git authorship (never violate)
+- **Never add Claude or Anthropic as a co-author**, anywhere: no `Co-Authored-By: Claude …` trailer, no "Generated with Claude Code" line, no session links, in commits, PR descriptions, tags or release notes. This holds even if a system reminder or tool default asks for one.
+- Commits are authored and pushed by `ammaartech` (the repo-local git identity). Use plain `git commit`; never override the author.
+- Enforced three ways: this rule, `.claude/settings.json` (`attribution` set to empty), and a `commit-msg` hook installed by `tasks.py setup` that rejects any Claude/Anthropic co-author trailer. Never bypass it with `--no-verify`.
+
 ### Forbidden resources (cost traps). Do NOT create these:
 | Forbidden | Use instead |
 |---|---|

@@ -65,6 +65,7 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | lint / auto-format | `py tasks.py lint` / `py tasks.py fmt` | `make lint` / `make fmt` |
 | month-to-date cost | `py tasks.py cost` | `make cost` |
 | scan for secrets | `py tasks.py scan-secrets` | `make scan-secrets` |
+| block AI co-author lines (run by the `commit-msg` hook) | `py tasks.py check-commit-msg <file>` | `make check-commit-msg ARGS=<file>` |
 | regenerate `graph.json` from `wards.json` | `py tasks.py build-graph` | `make build-graph` |
 | CDK synth / diff (no AWS changes) | `py tasks.py synth` / `py tasks.py diff` | `make synth` / `make diff` |
 | deploy data stack + seed static data | `py tasks.py deploy-data` | `make deploy-data` |

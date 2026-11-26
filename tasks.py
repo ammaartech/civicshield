@@ -171,6 +171,34 @@ def _install_pre_commit_hook() -> None:
         fh.write(body)
     hook.chmod(0o755)
     print(f"Installed secret-scan pre-commit hook: {hook}")
+    _install_commit_msg_hook()
+
+
+_COAUTHOR_MARKER = "civicshield-no-ai-coauthor"
+# Rejects AI co-author/attribution lines in commit messages (see CLAUDE.md "Git authorship").
+AI_ATTRIBUTION = re.compile(
+    r"^\s*(co-authored-by:.*(claude|anthropic)|.*generated with \[?claude code)", re.I | re.M
+)
+
+
+def _install_commit_msg_hook() -> None:
+    hook = ROOT / ".git" / "hooks" / "commit-msg"
+    if not hook.parent.is_dir():
+        return
+    if hook.exists() and _COAUTHOR_MARKER not in hook.read_text(errors="replace"):
+        print(f'Existing {hook} left untouched; add `tasks.py check-commit-msg "$1"` to it.')
+        return
+    py, script = VENV_PY.as_posix(), (ROOT / "tasks.py").as_posix()
+    body = (
+        f"#!/bin/sh\n# {_COAUTHOR_MARKER}: installed by `tasks.py setup`; blocks AI co-authors.\n"
+        f'PY="{py}"\n'
+        'if [ ! -x "$PY" ]; then echo "commit-msg: .venv missing, run setup"; exit 1; fi\n'
+        f'exec "$PY" "{script}" check-commit-msg "$1"\n'
+    )
+    with open(hook, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(body)
+    hook.chmod(0o755)
+    print(f"Installed no-AI-co-author commit-msg hook: {hook}")
 
 
 def _aws_account(aws: str) -> str:
@@ -219,6 +247,17 @@ def task_scan_secrets() -> None:
         print("Remove them (keep secrets in SSM Parameter Store or ~/.aws), then retry.")
         sys.exit(1)
     print(f"scan-secrets: {len(paths)} file(s) clean")
+
+
+def task_check_commit_msg() -> None:
+    """Reject a commit message with a Claude/Anthropic co-author line (commit-msg hook)."""
+    args = _extra_args()
+    if len(args) != 1:
+        sys.exit("usage: py tasks.py check-commit-msg <message-file>")
+    text = Path(args[0]).read_text(encoding="utf-8", errors="replace")
+    body = "\n".join(line for line in text.splitlines() if not line.startswith("#"))
+    if AI_ATTRIBUTION.search(body):
+        sys.exit("Commit blocked: remove the Claude/Anthropic co-author line (see CLAUDE.md).")
 
 
 def task_test() -> None:

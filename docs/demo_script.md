@@ -15,7 +15,7 @@ For the presenter. Everything runs on live AWS (ap-south-1); there is no recorde
 ### 0:00 – 0:45 · The problem
 > "Bengaluru floods every monsoon: Bellandur, Silk Board, Hebbal. Knowing *which wards will flood* isn't enough. Emergency services need to know *who can still reach a hospital*, and which hospital, when roads and hospitals themselves go under."
 
-Show the **calm map**: all wards LOW, 10 hospitals open, average ETA ~11 min. Point at the **Last cycle** timestamp and the chips: `sagemaker-serverless`, `weather: open-meteo`. That is today's *real* Bengaluru weather.
+Show the **calm map**: all wards LOW, 10 hospitals open. Click a ward: the fourth card shows its ETA to the nearest hospital, now vs normal. Point at the **Last cycle** timestamp and the chips: `sagemaker-serverless`, `weather: open-meteo`. That is today's *real* Bengaluru weather.
 
 ### 0:45 – 1:45 · Architecture (show `docs/architecture.png`)
 > "Sensors publish over MQTT to **AWS IoT Core**. A rule triggers a Lambda that stores readings in S3. Every 15 minutes **EventBridge Scheduler** starts a **Step Functions Express** workflow: fetch weather, build features, call our **XGBoost model on SageMaker Serverless**, run **Dijkstra** to reroute ambulances, then write **DynamoDB** and email **SNS** alerts only when something changes."

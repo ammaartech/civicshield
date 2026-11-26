@@ -135,7 +135,13 @@ export default function App() {
         )}
       </section>
 
-      <Kpis wards={wards} hospitals={hospitals} cycle={cycle} />
+      <Kpis
+        wards={wards}
+        hospitals={hospitals}
+        cycle={cycle}
+        selectedWard={selected ? byId[selected] : null}
+        hospitalsById={hospitalsById}
+      />
 
       <main className="grid">
         <section className="map-wrap" aria-label="Ward map">

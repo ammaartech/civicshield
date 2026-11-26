@@ -1,6 +1,6 @@
-function Kpi({ label, value, unit, tone, detail, delay }) {
+function Kpi({ label, value, unit, tone, detail, delay, title }) {
   return (
-    <div className={`kpi kpi--${tone}`} style={{ animationDelay: `${delay}ms` }}>
+    <div className={`kpi kpi--${tone}`} style={{ animationDelay: `${delay}ms` }} title={title}>
       <span className="kpi__label">
         <i className="kpi__dot" aria-hidden="true" />
         {label}
@@ -14,14 +14,39 @@ function Kpi({ label, value, unit, tone, detail, delay }) {
   );
 }
 
-export default function Kpis({ wards, hospitals, cycle }) {
+const ACCESS_TONE = { GOOD: "calm", STRAINED: "amber", CRITICAL: "red", CUT_OFF: "red" };
+const shortName = (h, id) => (h?.name ?? id ?? "").replace(/\s*\(demo\)$/, "");
+
+// ETA card for the ward selected on the map: flood-time ETA now vs the normal ETA.
+function selectedEta(ward, hospitalsById) {
+  if (!ward) {
+    return { label: "ETA to care", value: "—", unit: "", tone: "calm",
+             detail: "Select a ward on the map" };
+  }
+  const label = `ETA from ${ward.name}`;
+  const normalName = shortName(hospitalsById[ward.nearest_hospital_normal], ward.nearest_hospital_normal);
+  const normal = ward.eta_normal_min == null ? "" : `normal ${Math.round(ward.eta_normal_min)} min`;
+  if (ward.eta_flood_min == null) {
+    return { label, value: "Cut off", unit: "", tone: "red",
+             detail: `No safe route now · ${normal}`, title: `Normally ${normalName}, ${normal}` };
+  }
+  const nowName = shortName(hospitalsById[ward.nearest_open_hospital], ward.nearest_open_hospital);
+  const rerouted = ward.nearest_open_hospital !== ward.nearest_hospital_normal;
+  const detail = rerouted
+    ? `→ ${nowName} (rerouted) · ${normal} to ${normalName}`
+    : `→ ${nowName} · ${normal}`;
+  return { label, value: Math.round(ward.eta_flood_min), unit: "min",
+           tone: ACCESS_TONE[ward.access] ?? "calm", detail, title: detail };
+}
+
+export default function Kpis({ wards, hospitals, cycle, selectedWard, hospitalsById = {} }) {
   const scored = wards.filter((w) => w.level);
   const high = scored.filter((w) => w.level === "HIGH" || w.level === "SEVERE").length;
   const severe = scored.filter((w) => w.level === "SEVERE").length;
   const far = scored.filter((w) => w.access === "CRITICAL" || w.access === "CUT_OFF").length;
   const cutOff = scored.filter((w) => w.access === "CUT_OFF").length;
   const offline = hospitals.filter((h) => h.offline);
-  const avg = cycle?.avg_eta_flood_min;
+  const eta = selectedEta(selectedWard, hospitalsById);
 
   return (
     <section className="kpis" aria-label="Key indicators">
@@ -49,15 +74,12 @@ export default function Kpis({ wards, hospitals, cycle }) {
         delay={140}
       />
       <Kpi
-        label="Avg ETA (reachable)"
-        value={avg === null || avg === undefined ? "—" : Math.round(avg)}
-        unit={avg === null || avg === undefined ? "" : "min"}
-        tone={avg > 15 ? "amber" : "calm"}
-        detail={
-          cycle
-            ? `model ${cycle.model_latency_ms} ms${cycle.model_cold_start ? " · cold start" : ""}`
-            : "no cycle yet"
-        }
+        label={eta.label}
+        value={eta.value}
+        unit={eta.unit}
+        tone={eta.tone}
+        detail={eta.detail}
+        title={eta.title}
         delay={210}
       />
     </section>

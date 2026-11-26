@@ -151,7 +151,7 @@ Security and limits:
 **Dashboard.** React + Vite + Leaflet, dark ops-console style. OpenStreetMap tiles are darkened with a CSS filter and the OSM attribution is kept.
 - **Map:** wards are drawn as approximate Voronoi cells around the centroids (no official boundaries are in the data) and coloured by flood risk or by hospital access. SEVERE and CUT_OFF wards pulse. Hospitals grey out when offline.
 - **Ward panel:** probability gauge, normal vs flood route with a "rerouted" tag, rain and water level, and a 24 h sparkline.
-- **KPI cards:** high-risk wards, wards more than 30 min from care, hospitals offline, average ETA.
+- **KPI cards:** high-risk wards, wards more than 30 min from care, hospitals offline, and the selected ward's ETA to its nearest open hospital (now vs normal).
 - **Alert feed** of state changes.
 - **Operator panel:** simulate sensors → run cycle, plus email subscribe.
 - Polls every 30 s. Bundle size: 98 KB of JS gzipped, plus self-hosted Latin fonts.
