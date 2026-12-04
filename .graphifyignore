@@ -1,0 +1,4 @@
+# Keep the graph to CivicShield itself
+report/
+.claude/
+web/dist/

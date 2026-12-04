@@ -3,5 +3,41 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=$(command -v graphify || echo \"$HOME/.local/bin/graphify\"); [ -x \"$G\" ] && exec \"$G\" hook-guard search; exit 0",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=$(command -v graphify || echo \"$HOME/.local/bin/graphify\"); [ -x \"$G\" ] && exec \"$G\" hook-guard read; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "G=$(command -v graphify || echo \"$HOME/.local/bin/graphify\"); [ -x \"$G\" ] && exec \"$G\" hook-guard compact; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
