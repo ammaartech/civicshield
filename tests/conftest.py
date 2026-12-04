@@ -92,6 +92,8 @@ def aws(static: dict[str, dict], monkeypatch: pytest.MonkeyPatch) -> Iterator[di
             "CYCLE_RUNS_TABLE": "CycleRuns",
             "TOPIC_ARN": topic,
             "ENDPOINT_NAME": "civicshield-flood-xgb",
+            "ALERTS_PARAM_PREFIX": "/civicshield/alerts",
+            "MODEL_FUNCTION": "civicshield-invoke-model",
         }
         for k, v in env.items():
             monkeypatch.setenv(k, v)

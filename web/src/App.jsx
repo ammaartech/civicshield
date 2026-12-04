@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
 import { ago, fmtTime } from "./theme.js";
 import MapView from "./components/MapView.jsx";
@@ -7,8 +7,14 @@ import WardPanel from "./components/WardPanel.jsx";
 import AlertFeed from "./components/AlertFeed.jsx";
 import Operator from "./components/Operator.jsx";
 import Legend from "./components/Legend.jsx";
+import RouteCard from "./components/RouteCard.jsx";
 
 const POLL_MS = 30_000;
+const SIDE_TABS = [
+  { id: "ward", label: "Ward & route" },
+  { id: "ops", label: "Operator" },
+  { id: "alerts", label: "Alerts" },
+];
 
 // Keeps the rest of the dashboard usable if one panel (e.g. the map) throws.
 class Guard extends Component {
@@ -34,6 +40,15 @@ export default function App() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
+  // Route to care: from a dropped "You" pin or a clicked ward's centre.
+  const [origin, setOrigin] = useState(null); // {kind: "pin"|"ward", lat, lon, label?}
+  const [route, setRoute] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState(null);
+  const [pinMode, setPinMode] = useState(false);
+  const [sideTab, setSideTab] = useState("ward"); // "ward" | "ops" | "alerts"
+  const routeSeq = useRef(0);
+  const sideBody = useRef(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -65,7 +80,70 @@ export default function App() {
     };
   }, [refresh]);
 
+  // Deep links: /?ward=BELLANDUR (from an alert email) opens that ward.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ward = params.get("ward");
+    if (ward) setSelected(ward.toUpperCase());
+    // /?pin=12.93,77.62 opens with a route from that point (shareable demo link).
+    const [lat, lon] = (params.get("pin") || "").split(",").map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) setOrigin({ kind: "pin", lat, lon });
+  }, []);
+
+  // Re-plan whenever the start point moves or a new cycle lands (not on every poll).
+  const cycleId = cycle?.cycle_id;
+  useEffect(() => {
+    if (!origin) {
+      setRoute(null);
+      setRouteError(null);
+      return;
+    }
+    const seq = ++routeSeq.current;
+    setRouteLoading(true);
+    setRouteError(null);
+    api
+      .route(origin.lat, origin.lon)
+      .then((r) => seq === routeSeq.current && setRoute(r))
+      .catch((e) => {
+        if (seq !== routeSeq.current) return;
+        setRoute(null);
+        setRouteError(e.status === 401 ? "The saved demo key is wrong: lock and unlock again." : e.message);
+      })
+      .finally(() => seq === routeSeq.current && setRouteLoading(false));
+  }, [origin, cycleId]);
+
   const byId = useMemo(() => Object.fromEntries(wards.map((w) => [w.ward_id, w])), [wards]);
+
+  const selectWard = useCallback(
+    (id) => {
+      setSelected(id);
+      setSideTab("ward");
+      sideBody.current?.scrollTo({ top: 0, behavior: "smooth" });
+      const w = byId[id];
+      if (w) setOrigin({ kind: "ward", lat: w.lat, lon: w.lon, label: w.name });
+    },
+    [byId]
+  );
+  const dropPin = useCallback((lat, lon) => {
+    setOrigin({ kind: "pin", lat, lon });
+    setPinMode(false);
+    setSideTab("ward");
+  }, []);
+  const locate = useCallback(() => {
+    if (!navigator.geolocation) {
+      setRouteError("This browser cannot share its location.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => dropPin(p.coords.latitude, p.coords.longitude),
+      () => setRouteError("Location permission was refused. Drop a pin instead."),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }, [dropPin]);
+  const clearRoute = useCallback(() => {
+    setOrigin(null);
+    setPinMode(false);
+  }, []);
   const hospitalsById = useMemo(
     () => Object.fromEntries(hospitals.map((h) => [h.hospital_id, h])),
     [hospitals]
@@ -77,18 +155,18 @@ export default function App() {
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const high = count("HIGH");
   const watch = count("MEDIUM");
-  const reach = offline
-    ? `${plural(offline, "hospital")} offline, patients rerouted.`
-    : "Every hospital is reachable.";
+  const reachText = offline
+    ? `${plural(offline, "hospital")} closed, patients rerouted.`
+    : "Every hospital is open.";
   const statement = !cycle
     ? "Waiting for the first prediction cycle."
     : severe
-      ? `${plural(severe, "ward")} at severe flood risk. ${reach}`
+      ? `${plural(severe, "ward")} in danger of flooding. ${reachText}`
       : high
-        ? `${plural(high, "ward")} at high flood risk. ${reach}`
+        ? `Flood warning in ${plural(high, "ward")}. ${reachText}`
         : watch
-          ? `${plural(watch, "ward")} on flood watch. ${reach}`
-          : `All 30 wards are clear. ${reach}`;
+          ? `${plural(watch, "ward")} on flood watch. ${reachText}`
+          : `All 30 wards are clear. ${reachText}`;
 
   return (
     <div className={`shell ${severe ? "shell--alarm" : ""}`}>
@@ -141,6 +219,7 @@ export default function App() {
         cycle={cycle}
         selectedWard={selected ? byId[selected] : null}
         hospitalsById={hospitalsById}
+        route={route}
       />
 
       <main className="grid">
@@ -152,21 +231,72 @@ export default function App() {
               hospitals={hospitals}
               mode={mode}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={selectWard}
+              pinMode={pinMode}
+              onPin={dropPin}
+              origin={origin}
+              route={route}
             />
           </Guard>
+          <div className="map-tools">
+            <button
+              className={`pill map-tools__pin ${pinMode ? "pill--primary" : ""}`}
+              onClick={() => setPinMode((v) => !v)}
+              aria-pressed={pinMode}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
+              {pinMode ? "Click where you are" : "Drop a pin"}
+            </button>
+            {routeLoading && <span className="map-tools__busy">Routing…</span>}
+          </div>
           <Legend mode={mode} />
           <p className="map-note">Ward shapes are approximate cells around ward centres.</p>
         </section>
 
         <aside className="side">
-          <WardPanel
-            ward={selected ? byId[selected] : null}
-            hospitalsById={hospitalsById}
-            onClose={() => setSelected(null)}
-          />
-          <Operator onChanged={refresh} />
-          <AlertFeed alerts={alerts} onSelect={setSelected} />
+          <div className="seg side__tabs" role="tablist" aria-label="Side panel">
+            {SIDE_TABS.map((t) => (
+              <button
+                key={t.id}
+                id={`tab-${t.id}`}
+                className="pill"
+                role="tab"
+                aria-selected={sideTab === t.id}
+                aria-controls={`pane-${t.id}`}
+                onClick={() => setSideTab(t.id)}
+              >
+                {t.label}
+                {t.id === "alerts" && alerts.length > 0 && <span className="tabcount mono">{alerts.length}</span>}
+              </button>
+            ))}
+          </div>
+          {/* Every pane stays mounted (Operator keeps in-flight state); only the active one shows. */}
+          <div className="side__body" ref={sideBody}>
+            <div id="pane-ward" role="tabpanel" aria-labelledby="tab-ward" className={`side__pane ${selected ? "side__pane--ward-first" : ""}`} hidden={sideTab !== "ward"}>
+              <RouteCard
+                origin={origin}
+                route={route}
+                loading={routeLoading}
+                error={routeError}
+                pinMode={pinMode}
+                onPinMode={() => setPinMode((v) => !v)}
+                onLocate={locate}
+                onClear={clearRoute}
+                hospitalsById={hospitalsById}
+              />
+              <WardPanel
+                ward={selected ? byId[selected] : null}
+                hospitalsById={hospitalsById}
+                onClose={() => setSelected(null)}
+              />
+            </div>
+            <div id="pane-ops" role="tabpanel" aria-labelledby="tab-ops" className="side__pane" hidden={sideTab !== "ops"}>
+              <Operator onChanged={refresh} />
+            </div>
+            <div id="pane-alerts" role="tabpanel" aria-labelledby="tab-alerts" className="side__pane" hidden={sideTab !== "alerts"}>
+              <AlertFeed alerts={alerts} onSelect={selectWard} />
+            </div>
+          </div>
         </aside>
       </main>
 

@@ -151,9 +151,29 @@ def test_first_cycle_uses_normal_access_as_baseline() -> None:
     assert state_changes({}, {"KENGERI": far}) == []
 
 
-def test_email_digest() -> None:
-    cur = {"A": _state("SEVERE", "CUT_OFF")}
-    cur["A"]["eta_flood_min"] = None
-    subject, body = format_email(state_changes({}, cur), cur, {"A": "Alpha"}, "c1", ["H-A"])
-    assert subject.startswith("CivicShield alert: 2 ward change(s) worse") and len(subject) <= 100
-    assert "Alpha: risk LOW -> SEVERE" in body and "H-A" in body
+def test_email_digest_is_plain_language_text_and_html() -> None:
+    cur = {"A": _state("SEVERE", "CUT_OFF"), "B": _state("HIGH", "STRAINED")}
+    cur["A"].update(eta_flood_min=None, flood_prob=0.93)
+    cur["B"].update(eta_flood_min=22.4, eta_normal_min=8.0, flood_prob=0.71,
+                    nearest_open_hospital="H-J", nearest_hospital_normal="H-B")  # fmt: skip
+    names = {"A": "Alpha <x>", "B": "Beta"}
+    hospitals = {"H-A": "Alpha Hospital", "H-J": "Jay General", "H-B": "Beta Clinic"}
+    subject, text, html = format_email(state_changes({}, cur), cur, names,
+                                       "2026-12-04T08:35:00Z", ["H-A"], hospitals,
+                                       "https://map.example/?ward=A")  # fmt: skip
+    assert subject == "Flood alert: Alpha <x> and Beta need attention" and len(subject) <= 100
+    # one entry per ward (level + access changes grouped), worst first, no codes
+    assert text.index("Alpha") < text.index("Beta") and text.count("[WORSE]") == 2
+    assert "Danger: flooding very likely" in text and "No safe route" in text
+    assert "Go to Jay General, about 22 min (usually Beta Clinic, 8 min)" in text
+    assert "2:05 pm IST, 4 Dec" in text and "Alpha Hospital" in text
+    assert "SEVERE" not in text and "CUT_OFF" not in text
+    assert "Alpha &lt;x&gt;" in html and "Alpha <x>" not in html  # escaped
+    assert "Open the live map" in html and "https://map.example/?ward=A" in html
+
+
+def test_email_subject_for_recovery_only() -> None:
+    from shared.alert_email import WardNews, subject_line
+
+    news = [WardNews(w, w, False, "LOW", 0.1) for w in ("A", "B", "C", "D")]
+    assert subject_line(news) == "Flood update: conditions improving in A, B and 2 more"

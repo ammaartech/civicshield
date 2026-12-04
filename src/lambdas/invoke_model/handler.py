@@ -5,6 +5,10 @@ Cold starts: logged as cold when the call takes longer than COLD_THRESHOLD_MS
 (warm calls are ~100-200 ms; a serverless cold start is seconds), and as a
 CloudWatch metric, so cold vs warm latency is visible per cycle.
 
+Warm-up: {"warm": true} sends one dry-weather row and returns, so the dashboard
+(on unlock / simulate) and the demo-week keep-warm schedule can wake the
+serverless container before a cycle needs it. It never falls back.
+
 Fallback (CLAUDE.md 6.6): if the endpoint errors or times out, the same model
 file is evaluated in pure Python from the shared layer. That is logged loudly
 (ERROR + metric ModelFallbackUsed) because it means the endpoint is unhealthy.
@@ -61,9 +65,23 @@ def from_endpoint(csv_body: str, expected: int) -> tuple[list[float], float]:
     return probs, latency
 
 
+# One plausible dry-weather row (FEATURES order) for warm-up pings.
+WARM_ROW = "0,0,0.2,0.5,0,0.5,0.25,0,1"
+
+
+def warm() -> dict[str, Any]:
+    probs, latency = from_endpoint(WARM_ROW, 1)
+    cold = latency > COLD_THRESHOLD_MS
+    metrics.add_metric(name="ModelWarmups", unit=MetricUnit.Count, value=1)
+    logger.info("endpoint warm-up", extra={"latency_ms": round(latency), "cold_start": cold})
+    return {"warmed": True, "latency_ms": round(latency), "cold_start": cold}
+
+
 @metrics.log_metrics
 @logger.inject_lambda_context
 def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
+    if event.get("warm"):
+        return warm()
     features = event["features"]
     rows, csv_body = features["rows"], features["csv"]
     try:

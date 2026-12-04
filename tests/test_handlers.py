@@ -56,7 +56,7 @@ def test_simulate_publishes_one_reading_per_ward(ctx, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(h, "iot_data", FakeIot)
     out = h.handler({"scenario": "cloudburst", "seed": 1}, ctx)
-    assert out["published"] == 30 and len(sent) == 30
+    assert out["published"] == 30 and len(sent) == 30 and out["published_at"].endswith("+00:00")
     assert set(out["affected_wards"]) == set(physics.CLOUDBURST_CELL)
     b = next(s for s in sent if s["ward_id"] == "BELLANDUR")
     assert b["topic"] == "civicshield/sensors/BELLANDUR" and b["water_level_cm"] > 50
@@ -150,3 +150,61 @@ def test_invoke_model_uses_endpoint_when_healthy(ctx, monkeypatch: pytest.Monkey
     assert out == {"probs": [0.5] * 3, "source": "sagemaker-serverless", "latency_ms": 120,
                    "cold_start": False}  # fmt: skip
     assert h.parse_predictions("0.1,0.2\n0.3") == [0.1, 0.2, 0.3]
+
+
+def test_invoke_model_warm_ping(ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = load_handler("invoke_model")
+    seen: list = []
+    monkeypatch.setattr(
+        h, "from_endpoint", lambda body, n: (seen.append((body, n)) or [0.02], 2500.0)
+    )
+    assert h.handler({"warm": True}, ctx) == {
+        "warmed": True,
+        "latency_ms": 2500,
+        "cold_start": True,
+    }
+    assert seen == [(h.WARM_ROW, 1)] and len(h.WARM_ROW.split(",")) == len(FEATURES)
+
+
+def test_alert_goes_to_verified_ses_subscribers(ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = load_handler("persist_and_alert")
+    sent: list[dict] = []
+
+    class FakeSes:
+        def list_email_identities(self, **_kw: Any) -> dict:
+            return {"EmailIdentities": [
+                {"IdentityName": "ok@example.com", "IdentityType": "EMAIL_ADDRESS",
+                 "VerificationStatus": "SUCCESS", "SendingEnabled": True},
+                {"IdentityName": "new@example.com", "IdentityType": "EMAIL_ADDRESS",
+                 "VerificationStatus": "PENDING", "SendingEnabled": False},
+                {"IdentityName": "example.com", "IdentityType": "DOMAIN",
+                 "VerificationStatus": "SUCCESS", "SendingEnabled": True}]}  # fmt: skip
+
+        def send_email(self, **kw: Any) -> None:
+            sent.append(kw)
+
+    real = h.client
+    monkeypatch.setattr(
+        h, "client", lambda svc, **kw: FakeSes() if svc == "sesv2" else real(svc, **kw)
+    )
+    assert h.send_alert("S", "text", "<b>html</b>", "me@example.com") == "ses"
+    (mail,) = sent
+    assert mail["Destination"] == {"ToAddresses": ["ok@example.com"]}
+    assert mail["FromEmailAddress"] == "CivicShield <me@example.com>"
+    assert mail["Content"]["Simple"]["Body"]["Html"]["Data"] == "<b>html</b>"
+    # no sender configured -> plain text via SNS, never silently dropped
+    assert h.send_alert("S", "text", "<b>html</b>", None) == "sns"
+
+
+def test_alert_falls_back_to_sns_when_ses_fails(ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = load_handler("persist_and_alert")
+
+    class BrokenSes:
+        def list_email_identities(self, **_kw: Any) -> dict:
+            raise RuntimeError("SES unavailable")
+
+    real = h.client
+    monkeypatch.setattr(
+        h, "client", lambda svc, **kw: BrokenSes() if svc == "sesv2" else real(svc, **kw)
+    )
+    assert h.send_alert("S", "text", "html", "me@example.com") == "sns"

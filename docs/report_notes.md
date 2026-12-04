@@ -188,6 +188,29 @@ Cost allocation tags (`project/env/owner`) are applied to every resource, but AW
 - **Monitoring:** CloudWatch dashboard *CivicShield* covering cycles, model latency and cold starts, SageMaker invocations, flood impact, IoT ingest, API and Lambda errors and duration. Two alarms email the alert topic: *cycle failed* and *model fallback used*.
 - **Right-sizing:** CloudWatch Logs Insights over every function's `REPORT` lines showed peak memory of 91–107 MB of 256 MB and warm durations of 0.2–1.4 s, mostly network I/O. Dropping to 128 MB would leave only about 20% headroom and halve the CPU, for a saving of fractions of a cent inside the free tier, so 256 MB stays.
 
+## Route to care, faster simulation, readable alerts (upgrade)
+
+**Route to care from any point.** `POST /api/route {lat, lon}` (`src/shared/navigate.py`). The dashboard's "Drop a pin" (or "Use my location", or a click on a ward) sends a point. Then:
+
+1. The point's ward is found by nearest centroid. The ward shapes are Voronoi cells, so this is exactly the cell the point lies in; points outside every cell are refused.
+2. Dijkstra over the ward graph (the same rules as each cycle) ranks the hospitals that are still open. It never enters an impassable ward, and the legs from the exact point to the first ward centre and from the last centre to the hospital are added at 20 km/h × the flood factor.
+3. With the demo key, the top two candidates are sent to **AWS Location Service** (`geo-routes:CalculateRoutes`, car, depart now). The impassable wards' polygons are passed as *avoid areas*. The road route's live driving time is then spread over its length and each piece is slowed by `1 + 4 × flood_prob` of the ward it runs through, so road and graph ETAs mean the same thing. The faster candidate wins.
+4. A dry-weather route (all hospitals open, nothing flooded) is computed too and drawn faint and dashed, so the map shows the reroute and the delay.
+
+If the router fails, or no key is given, the answer falls back to the ward-to-ward route and is labelled approximate. Measured: about 0.5 s per pin with road geometry, 0.15 s without. A pin inside a flooded ward returns *No safe route* with advice to move to higher ground and call 112.
+
+**Simulation latency.** Before: two clicks, and about 15 s for a cold cycle (SageMaker Serverless cold start ~11 s, 30 sequential IoT publishes 1.7 s, sensor reads 2 s), with a race if the cycle started before the readings landed. After:
+
+| Change | Effect |
+|---|---|
+| One "Run simulation" click: the API publishes, waits until all 30 readings are in S3 (polling one `ListObjectsV2`, max 6 s), then runs the cycle | No race, one click |
+| Model warm-up on operator unlock and at the start of every simulation (`{"warm": true}`, 1 row) | The cold start overlaps the presenter's actions, not the cycle |
+| Keep-warm schedule, every 5 min, enabled only by `demo-on` | No cold starts during a demo, ~USD 0.001/day |
+| IoT publishes on 10 threads; sensor reads on 30 threads with a 32-connection pool | Publish 1.7 s → 0.4 s |
+| **Result** | One-click simulation, warm: **~5 s end to end** (model call 35–50 ms) |
+
+**Alert emails.** One digest per cycle, grouped by ward, worst first, in plain words: *Danger: flooding very likely (93%)*, *No safe route: ambulances cannot get through*, *Go to South City Multispeciality, about 22 min (usually HSR Clinic, 8 min)*. Times are in IST. It is sent as HTML (table layout, inline styles, the dashboard palette, an "Open the live map" button that deep-links to the ward) plus a plain-text part, through **Amazon SES** to every verified subscriber (`src/shared/alert_email.py`). The account is in the SES sandbox, so an address must click a verification link first, and verified identities are the subscriber list. If no sender is configured or SES fails, the same text goes to the SNS topic, so an alert is never lost. The same wording (Low / Watch / Warning / Danger; Good access / Slower access / Hard to reach / No safe route) is used on the dashboard; the stored codes are unchanged.
+
 ## Results (live)
 
 | Scenario | Outcome |
@@ -204,7 +227,7 @@ Cost allocation tags (`project/env/owner`) are applied to every resource, but AW
 
 - **Synthetic training data and approximate geography.** The labels come from a hand-set physics rule, ward centroids and attributes are approximate, ward shapes are Voronoi cells, and hospitals are fictional. The model learns the simulator, not real Bengaluru floods.
 - **Simulated sensors.** There's no field hardware. Dry real weather means visible floods come only from simulated readings.
-- **Static road graph.** Travel times assume 20 km/h with no live traffic, and flooding is modelled per ward rather than per road segment.
+- **Flooding per ward, not per road.** Cycle ETAs use the ward graph at 20 km/h. Pin routes use real roads and live traffic (AWS Location Service), but a road is avoided only when its whole ward is impassable, and slowed by its ward's flood probability.
 - **Training locally:** the account's SageMaker training quota is 0. The launcher is quota-aware and ready.
 - **Dashboard hosting:** CloudFront needs account verification, so it is hosted on Vercel for now.
 - **Security for a demo:** read routes are public, and the demo key is a shared secret, not per-user auth.
@@ -213,7 +236,7 @@ Cost allocation tags (`project/env/owner`) are applied to every resource, but AW
 ## Future work
 
 - Real data: IMD and KSNDMC rain gauges, BBMP flood-complaint labels, SMAP soil moisture. Retrain monthly with a SageMaker training job once the quota is raised.
-- Road-segment flooding (OpenStreetMap road network, SRTM elevation) and live traffic for ETAs.
+- Road-segment flooding (OpenStreetMap road network, SRTM elevation), so individual underpasses are avoided rather than whole wards.
 - Hospital capacity (beds, ICU) and load-balancing patients across hospitals, not just nearest-open.
 - Multi-channel alerts: SMS after DLT registration, WhatsApp, and a per-ward subscription choice.
 - Cognito sign-in for operators instead of a shared key. WAF once the budget allows.

@@ -1,10 +1,13 @@
 """Day-to-day operations on the deployed pipeline (no infrastructure changes).
 
-  demo on|off            enable/disable the 15-minute schedule
+  demo on|off            enable/disable the 15-minute cycle AND the 5-minute
+                         model keep-warm ping (no cold starts during a demo)
   simulate SCENARIO [WARD ...]
                          publish simulated sensor readings via IoT Core
                          (clear | moderate | heavy | cloudburst)
-  subscribe EMAIL        subscribe an email to alerts (AWS sends a confirm link)
+  subscribe EMAIL        subscribe an email to alerts (SES sends a verify link)
+  alerts SENDER [URL]    send HTML alerts from SENDER via SES (SES verifies it);
+                         URL = dashboard link shown in the email
 
 Run through tasks.py: py tasks.py demo-on | demo-off | simulate cloudburst | subscribe a@b.c
 Note: the schedule's DISABLED default is restored by the next `cdk deploy` of the
@@ -20,6 +23,9 @@ import sys
 import boto3
 
 PREFIX = "/civicshield/pipeline/"
+ALERTS_PREFIX = "/civicshield/alerts/"
+TAGS = [{"Key": k, "Value": v} for k, v in
+        {"project": "civicshield", "env": "demo", "owner": "faisal"}.items()]  # fmt: skip
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -28,8 +34,17 @@ def param(name: str) -> str:
 
 
 def demo(state: str) -> None:
+    for which in ("schedule-name", "warm-schedule-name"):
+        _toggle(param(which), state)
+    if state == "on":  # wake the model now rather than at the first 5-minute tick
+        boto3.client("lambda").invoke(
+            FunctionName="civicshield-invoke-model", InvocationType="Event", Payload=b'{"warm": 1}'
+        )
+        print("model warm-up started")
+
+
+def _toggle(name: str, state: str) -> None:
     sch = boto3.client("scheduler")
-    name = param("schedule-name")
     current = sch.get_schedule(Name=name)
     keep = (
         "ScheduleExpression",
@@ -65,13 +80,34 @@ def simulate(scenario: str, wards: list[str]) -> None:
     print("Readings arrive in S3 within a second or two; then run: py tasks.py cycle")
 
 
-def subscribe(email: str) -> None:
+def _verify(email: str) -> None:
     if not EMAIL.match(email):
         sys.exit(f"not an email address: {email!r}")
-    sns = boto3.client("sns")
-    out = sns.subscribe(TopicArn=param("topic-arn"), Protocol="email", Endpoint=email)
-    print(f"subscription {out['SubscriptionArn']}")
-    print("AWS has emailed a confirmation link; alerts start after it is clicked.")
+    ses = boto3.client("sesv2")
+    try:
+        ses.create_email_identity(EmailIdentity=email, Tags=TAGS)
+        print(f"SES is emailing {email} a verification link (from Amazon Web Services).")
+    except ses.exceptions.AlreadyExistsException:
+        status = ses.get_email_identity(EmailIdentity=email)["VerificationStatus"]
+        print(f"{email} is already registered with SES (verification: {status}).")
+
+
+def subscribe(email: str) -> None:
+    _verify(email)
+    print("Alerts start once the link is clicked.")
+
+
+def alerts(sender: str, url: str | None) -> None:
+    """Configure HTML alert emails: the From address (an SES identity) and the
+    dashboard link. Until the sender is verified, alerts go out by SNS."""
+    _verify(sender)
+    ssm = boto3.client("ssm")
+    for name, value in (("sender", sender), ("dashboard-url", url)):
+        if value:
+            ssm.put_parameter(Name=ALERTS_PREFIX + name, Value=value, Type="String",
+                              Overwrite=True)  # fmt: skip
+            print(f"SSM {ALERTS_PREFIX}{name} = {value}")
+    print("Click the verification link; the next alert is sent as HTML via SES.")
 
 
 def main(argv: list[str]) -> None:
@@ -81,6 +117,8 @@ def main(argv: list[str]) -> None:
         simulate(argv[1], argv[2:])
     elif len(argv) == 2 and argv[0] == "subscribe":
         subscribe(argv[1])
+    elif len(argv) in (2, 3) and argv[0] == "alerts":
+        alerts(argv[1], argv[2] if len(argv) == 3 else None)
     else:
         sys.exit(__doc__)
 

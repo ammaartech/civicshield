@@ -1,7 +1,9 @@
 """Step 5 of PredictCycle: store results and email on state change.
 
 1. BatchGet the 30 LATEST#<ward> items (previous state).
-2. Notifiable state changes -> ONE digest email to SNS `civicshield-alerts`.
+2. Notifiable state changes -> ONE digest email: HTML + text via Amazon SES to
+   every verified subscriber; plain text to SNS `civicshield-alerts` if SES is
+   not set up (no sender configured) or fails, so an alert is never lost.
 3. Batch-write 30 history items (ts = cycle_id) + 30 LATEST items, and one
    CycleRuns summary item.
 
@@ -33,6 +35,61 @@ from shared.constants import (
 
 logger = Logger()
 metrics = Metrics()
+MAX_RECIPIENTS = 10
+SES_SEND_GAP_S = 1.05  # SES sandbox sends at most 1 message per second
+
+
+def alert_settings() -> dict[str, str]:
+    """Optional SSM settings: <prefix>/sender (verified SES address) and
+    <prefix>/dashboard-url (link in the email). Missing ones are simply absent."""
+    prefix = env("ALERTS_PARAM_PREFIX")
+    out = client("ssm").get_parameters(Names=[f"{prefix}/sender", f"{prefix}/dashboard-url"])
+    return {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in out["Parameters"]}
+
+
+def verified_recipients() -> list[str]:
+    """Every verified SES email identity. In the SES sandbox an address can only
+    receive mail once verified, so the verified identities ARE the subscribers."""
+    found, token = [], None
+    while True:
+        page = client("sesv2").list_email_identities(
+            PageSize=100, **({"NextToken": token} if token else {})
+        )
+        found += [i["IdentityName"] for i in page.get("EmailIdentities", [])
+                  if i.get("IdentityType") == "EMAIL_ADDRESS"
+                  and i.get("VerificationStatus") == "SUCCESS"
+                  and i.get("SendingEnabled", True)]  # fmt: skip
+        token = page.get("NextToken")
+        if not token:
+            return sorted(found)[:MAX_RECIPIENTS]
+
+
+def send_alert(subject: str, text: str, html: str, sender: str | None) -> str:
+    """Send the digest; returns the channel used ("ses" or "sns")."""
+    if sender:
+        try:
+            recipients = verified_recipients()
+            for i, to in enumerate(recipients):
+                if i:
+                    time.sleep(SES_SEND_GAP_S)
+                client("sesv2").send_email(
+                    FromEmailAddress=f"CivicShield <{sender}>",
+                    Destination={"ToAddresses": [to]},
+                    Content={"Simple": {
+                        "Subject": {"Data": subject, "Charset": "UTF-8"},
+                        "Body": {"Text": {"Data": text, "Charset": "UTF-8"},
+                                 "Html": {"Data": html, "Charset": "UTF-8"}},
+                    }},
+                )  # fmt: skip
+            if recipients:
+                metrics.add_metric(name="AlertEmailsSent", unit=MetricUnit.Count,
+                                   value=len(recipients))  # fmt: skip
+                return "ses"
+            logger.warning("SES sender set but no verified recipients; using SNS")
+        except Exception:
+            logger.exception("SES send failed; falling back to SNS")
+    client("sns").publish(TopicArn=env("TOPIC_ARN"), Subject=subject, Message=text)
+    return "sns"
 
 
 def previous_state(table_name: str, ward_ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -97,13 +154,21 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     previous = previous_state(ward_table, list(current))
     changes = state_changes(previous, current)
 
+    channel = None
     if changes:
-        names = {w["ward_id"]: w["name"] for w in static_doc(env("BUCKET"), "wards.json")["wards"]}
-        subject, body = format_email(
-            changes, current, names, cycle_id, event["access"]["hospitals_offline"]
-        )
-        client("sns").publish(TopicArn=env("TOPIC_ARN"), Subject=subject, Message=body)
-        logger.info("alert sent", extra={"changes": changes})
+        bucket = env("BUCKET")
+        names = {w["ward_id"]: w["name"] for w in static_doc(bucket, "wards.json")["wards"]}
+        hospital_names = {h["hospital_id"]: h["name"]
+                          for h in static_doc(bucket, "hospitals.json")["hospitals"]}  # fmt: skip
+        settings = alert_settings()
+        url = settings.get("dashboard-url")
+        link = f"{url.rstrip('/')}/?ward={changes[0]['ward_id']}" if url else None
+        subject, text, html = format_email(
+            changes, current, names, cycle_id, event["access"]["hospitals_offline"],
+            hospital_names, link,
+        )  # fmt: skip
+        channel = send_alert(subject, text, html, settings.get("sender"))
+        logger.info("alert sent", extra={"changes": changes, "channel": channel})
     alerted = {c["ward_id"] for c in changes}
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -119,7 +184,7 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
                 "updated_at": now,
             }))  # fmt: skip
 
-    result = summary(event, current, len(changes))
+    result = {**summary(event, current, len(changes)), "alert_channel": channel}
     trigger = (event.get("input") or {}).get("trigger", "manual")
     # The dashboard's alert feed reads these (GET /api/alerts).
     feed = [{k: c[k] for k in ("ward_id", "field", "from", "to", "direction")} for c in changes]

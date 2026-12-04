@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .alert_email import group, render_html, render_text, subject_line
 from .constants import ACCESS, LEVELS, access_for
 
 SERIOUS_LEVELS = {"HIGH", "SEVERE"}
@@ -63,28 +64,16 @@ def format_email(
     names: dict[str, str],
     cycle_id: str,
     hospitals_offline: list[str],
-) -> tuple[str, str]:
-    """(subject, body) for one digest email per cycle. SNS subjects max 100 chars."""
-    worse = sum(c["direction"] == "worse" for c in changes)
-    better = len(changes) - worse
-    parts = [f"{worse} ward change(s) worse"] if worse else []
-    if better:
-        parts.append(f"{better} improved")
-    subject = f"CivicShield alert: {', '.join(parts)}"[:100]
-
-    lines = [f"CivicShield flood cycle {cycle_id}", ""]
-    for c in changes:
-        w = current[c["ward_id"]]
-        arrow = "▲" if c["direction"] == "worse" else "▼"
-        label = "risk" if c["field"] == "level" else "hospital access"
-        detail = f"P(flood)={w['flood_prob']:.2f}"
-        if w.get("eta_flood_min") is not None:
-            detail += f", ETA {w['eta_flood_min']:.0f} min to {w.get('nearest_open_hospital')}"
-        lines.append(
-            f"{arrow} {names.get(c['ward_id'], c['ward_id'])}: {label} {c['from']} -> {c['to']}"
-            f"  ({detail})"
-        )
-    if hospitals_offline:
-        lines += ["", "Hospitals offline (ward flooded): " + ", ".join(hospitals_offline)]
-    lines += ["", "Synthetic academic demo (BNMIT). Not an official warning."]
-    return subject, "\n".join(lines)
+    hospital_names: dict[str, str] | None = None,
+    dashboard_url: str | None = None,
+) -> tuple[str, str, str]:
+    """(subject, plain text, HTML) for one digest email per cycle (shared.alert_email).
+    SNS subjects max 100 chars, so the subject is kept within that too."""
+    hospital_names = hospital_names or {}
+    news = group(changes, current, names, hospital_names)
+    offline = [hospital_names.get(h, h) for h in hospitals_offline]
+    return (
+        subject_line(news),
+        render_text(news, cycle_id, offline, dashboard_url),
+        render_html(news, cycle_id, offline, dashboard_url),
+    )

@@ -36,6 +36,29 @@ EDGE_FLOOD_FACTOR = 4.0  # edge cost = base_minutes * (1 + 4 * flood_prob_of_des
 ACCESS_GOOD_MAX_MIN = 15.0
 ACCESS_STRAINED_MAX_MIN = 30.0
 ACCESS: tuple[str, ...] = ("GOOD", "STRAINED", "CRITICAL", "CUT_OFF")  # ordered by severity
+CITY_SPEED_KMH = 20.0  # assumed city driving speed (graph.json uses the same)
+
+# ---------------------------------------------------------------- plain wording
+# Stored codes stay LOW/MEDIUM/...; people read these (email, dashboard).
+LEVEL_LABELS = {"LOW": "Low", "MEDIUM": "Watch", "HIGH": "Warning", "SEVERE": "Danger"}
+LEVEL_MEANING = {
+    "LOW": "flooding unlikely",
+    "MEDIUM": "flooding possible",
+    "HIGH": "flooding likely",
+    "SEVERE": "flooding very likely, roads impassable",
+}
+ACCESS_LABELS = {
+    "GOOD": "Good access",
+    "STRAINED": "Slower access",
+    "CRITICAL": "Hard to reach",
+    "CUT_OFF": "No safe route",
+}
+ACCESS_MEANING = {
+    "GOOD": "a hospital within 15 minutes",
+    "STRAINED": "nearest open hospital 15 to 30 minutes away",
+    "CRITICAL": "nearest open hospital over 30 minutes away",
+    "CUT_OFF": "ambulances cannot get through",
+}
 
 # ---------------------------------------------------------------- inputs
 SENSOR_MAX_AGE_MIN = 30  # older sensor readings are ignored by build_features

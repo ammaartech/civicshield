@@ -36,11 +36,13 @@ def build_graph(edges: list[dict[str, Any]]) -> Graph:
     return dict(adj)
 
 
-def shortest_times(
+def shortest_tree(
     graph: Graph, origin: str, probs: dict[str, float], blocked: set[str]
-) -> dict[str, float]:
-    """Minutes from `origin` to every reachable ward. `blocked` wards cannot be entered."""
+) -> tuple[dict[str, float], dict[str, str]]:
+    """Dijkstra from `origin`: (minutes to every reachable ward, predecessor of each).
+    `blocked` wards cannot be entered."""
     dist = {origin: 0.0}
+    prev: dict[str, str] = {}
     heap = [(0.0, origin)]
     while heap:
         d, u = heapq.heappop(heap)
@@ -52,8 +54,24 @@ def shortest_times(
             nd = d + base * (1.0 + EDGE_FLOOD_FACTOR * probs.get(v, 0.0))
             if nd < dist.get(v, float("inf")):
                 dist[v] = nd
+                prev[v] = u
                 heapq.heappush(heap, (nd, v))
-    return dist
+    return dist, prev
+
+
+def shortest_times(
+    graph: Graph, origin: str, probs: dict[str, float], blocked: set[str]
+) -> dict[str, float]:
+    """Minutes from `origin` to every reachable ward. `blocked` wards cannot be entered."""
+    return shortest_tree(graph, origin, probs, blocked)[0]
+
+
+def path_to(prev: dict[str, str], origin: str, target: str) -> list[str]:
+    """Wards from `origin` to `target` (inclusive) along a shortest_tree."""
+    path = [target]
+    while path[-1] != origin:
+        path.append(prev[path[-1]])
+    return path[::-1]
 
 
 def _nearest(

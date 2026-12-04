@@ -11,7 +11,11 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
-RETRY_CONFIG = Config(retries={"max_attempts": 3, "mode": "standard"}, connect_timeout=3)
+# max_pool_connections: build_features reads 30 sensor files on 30 threads; boto3's
+# default pool of 10 connections would make two thirds of them wait.
+RETRY_CONFIG = Config(
+    retries={"max_attempts": 3, "mode": "standard"}, connect_timeout=3, max_pool_connections=32
+)
 
 
 @cache

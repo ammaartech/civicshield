@@ -7,7 +7,7 @@ from typing import Any
 
 import boto3
 import pytest
-from conftest import load_handler
+from conftest import BUCKET, load_handler
 
 pytestmark = pytest.mark.usefixtures("aws")
 KEY_PARAM = "/civicshield/api/demo-key"
@@ -107,11 +107,76 @@ def test_base64_body_is_decoded(api, ctx) -> None:
     assert api.handler(event, ctx)["statusCode"] == 200
 
 
-def test_subscribe_creates_pending_subscription(api, ctx) -> None:
+def test_subscribe_starts_ses_verification(api, ctx) -> None:
     status, body = call(api, ctx, "POST", "/api/subscribe", {"email": "student@example.com"})
     assert status == 200 and body["status"] == "pending_confirmation"
-    subs = boto3.client("sns").list_subscriptions()["Subscriptions"]
-    assert any(s["Endpoint"] == "student@example.com" for s in subs)
+    ids = boto3.client("sesv2").list_email_identities()["EmailIdentities"]
+    assert [i["IdentityName"] for i in ids] == ["student@example.com"]
+    status, body = call(api, ctx, "POST", "/api/subscribe", {"email": "Student@example.com"})
+    assert status == 200 and body["status"] == "already_subscribed"
+
+
+def test_subscribe_is_capped(api, ctx, monkeypatch) -> None:
+    monkeypatch.setattr(api, "MAX_SUBSCRIBERS", 1)
+    assert call(api, ctx, "POST", "/api/subscribe", {"email": "one@example.com"})[0] == 200
+    assert call(api, ctx, "POST", "/api/subscribe", {"email": "two@example.com"})[0] == 429
+
+
+def test_route_without_key_uses_ward_graph(api, ctx, monkeypatch) -> None:
+    _seed_cycle(ctx, monkeypatch)
+    # Inside the cloudburst cell: flooded, so no ambulance route.
+    status, body = call(api, ctx, "POST", "/api/route", {"lat": 12.9352, "lon": 77.6245})
+    assert status == 200 and body["status"] == "CUT_OFF" and body["road_routing"] is False
+    assert body["origin"]["ward_id"] == "KORAMANGALA" and body["cycle_id"]
+    assert "H-KORAMANGALA" in body["hospitals_offline"]
+    # Next door in Jayanagar: an open hospital, reached without entering flooded wards.
+    status, body = call(api, ctx, "POST", "/api/route", {"lat": 12.9271, "lon": 77.5850})
+    assert status == 200 and body["status"] == "OK" and body["route"]["source"] == "ward-graph"
+    assert body["route"]["hospital_id"] not in body["hospitals_offline"]
+    assert not set(body["route"]["wards"]) & set(body["avoided_wards"])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"lat": "x", "lon": 1},
+        {"lat": 28.6, "lon": 77.2},
+        {"lat": float("nan"), "lon": 77.6},
+        {"lat": 12.71, "lon": 77.31},
+    ],
+)
+def test_route_validates(api, ctx, body: Any) -> None:
+    assert call(api, ctx, "POST", "/api/route", body)[0] == 400
+
+
+def test_route_with_key_asks_aws_location(api, ctx, monkeypatch) -> None:
+    boto3.client("ssm").put_parameter(Name=KEY_PARAM, Value="s3cret", Type="SecureString")
+    asked: list[dict] = []
+
+    class FakeGeo:
+        def calculate_routes(self, **kw: Any) -> dict:
+            asked.append(kw)
+            (lon0, lat0), (lon1, lat1) = kw["Origin"], kw["Destination"]
+            return {
+                "Routes": [
+                    {
+                        "Summary": {"Duration": 600, "Distance": 4200},
+                        "Legs": [{"Geometry": {"LineString": [[lon0, lat0], [lon1, lat1]]}}],
+                    }
+                ]
+            }
+
+    real = api.client
+    monkeypatch.setattr(
+        api, "client", lambda svc, **kw: FakeGeo() if svc == "geo-routes" else real(svc, **kw)
+    )
+    status, body = call(api, ctx, "POST", "/api/route", {"lat": 12.9352, "lon": 77.6245},
+                        headers={"x-demo-key": "s3cret"})  # fmt: skip
+    assert status == 200 and body["road_routing"] and body["route"]["source"] == "aws-location"
+    assert asked[0]["Origin"] == [77.6245, 12.9352] and asked[0]["TravelMode"] == "Car"
+    assert call(api, ctx, "POST", "/api/route", {"lat": 12.9352, "lon": 77.6245},
+                headers={"x-demo-key": "nope"})[0] == 401  # fmt: skip
 
 
 def test_protected_routes_need_the_demo_key(api, ctx) -> None:
@@ -131,15 +196,24 @@ def test_run_cycle_and_simulate_with_key(api, ctx, monkeypatch) -> None:
 
     class FakeSfn:
         def start_sync_execution(self, **kw: Any) -> dict:
-            assert json.loads(kw["input"]) == {"trigger": "dashboard"}
+            assert json.loads(kw["input"])["trigger"] in ("dashboard", "simulate")
             return {"status": "SUCCEEDED", "output": json.dumps({"high_risk_wards": 8})}
 
+    warmed: list[str] = []
+
     class FakeLambda:
-        def invoke(self, FunctionName: str, Payload: bytes) -> dict:  # noqa: N803
+        def invoke(
+            self, FunctionName: str, Payload: bytes, InvocationType: str = ""
+        ) -> dict:  # noqa: N803
             import io
 
-            return {"Payload": io.BytesIO(json.dumps({"published": 30, **json.loads(Payload)})
-                                          .encode())}  # fmt: skip
+            if InvocationType == "Event":
+                warmed.append(FunctionName)
+                return {}
+
+            out = {"published": 30, "published_at": "2000-01-01T00:00:00+00:00",
+                   **json.loads(Payload)}  # fmt: skip
+            return {"Payload": io.BytesIO(json.dumps(out).encode())}
 
     real_client = api.client
     fakes = {"stepfunctions": FakeSfn(), "lambda": FakeLambda()}
@@ -151,6 +225,21 @@ def test_run_cycle_and_simulate_with_key(api, ctx, monkeypatch) -> None:
     sim = {"scenario": "cloudburst", "wards": ["BELLANDUR"]}
     status, body = call(api, ctx, "POST", "/api/simulate", sim, headers=key)
     assert status == 200 and body["published"] == 30 and body["wards"] == ["BELLANDUR"]
+
+    assert "cycle" not in body and warmed == []
+
+    # One click: warm the model, publish, wait for the readings, run the cycle.
+    s3 = boto3.client("s3")
+    for w in ("A", "B"):
+        s3.put_object(Bucket=BUCKET, Key=f"processed/sensors/latest/{w}.json", Body=b"{}")
+    monkeypatch.setattr(api, "INGEST_WAIT_S", 0.0)
+    status, body = call(api, ctx, "POST", "/api/simulate", {**sim, "run_cycle": True}, headers=key)
+    assert status == 200 and body["cycle"]["status"] == "SUCCEEDED" and body["readings_landed"] == 2
+    assert warmed == ["civicshield-invoke-model"]
+
+    status, body = call(api, ctx, "POST", "/api/warm", headers=key)
+    assert status == 200 and warmed[-1] == "civicshield-invoke-model"
+    assert call(api, ctx, "POST", "/api/warm")[0] == 401
 
     for bad in ({"scenario": "tsunami"}, {"scenario": "heavy", "wards": ["ATLANTIS"]},
                 {"scenario": "heavy", "wards": []}):  # fmt: skip

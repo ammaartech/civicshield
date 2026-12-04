@@ -48,8 +48,11 @@ BY_STACK: dict[str, dict[str, str]] = {
             "Wildcards are S3 key prefixes the functions own (raw/sensors/*, raw/weather/*, "
             "processed/sensors/latest/*), the IoT topic family civicshield/sensors/*, the "
             "state machine's grant to invoke its own Lambdas (function:<name>:* covers "
-            "versions), iot:DescribeEndpoint (no resource-level permissions), and Step "
-            "Functions log delivery (logs:*LogDelivery*, which AWS requires on '*')."
+            "versions), iot:DescribeEndpoint and ses:ListEmailIdentities (no resource-level "
+            "permissions), ses:SendEmail on this account's SES identities (the sandbox "
+            "authorises sender and each verified recipient by identity), the alert settings "
+            "under SSM /civicshield/alerts/*, and Step Functions log delivery "
+            "(logs:*LogDelivery*, which AWS requires on '*')."
         ),
         "AwsSolutions-SF2": (
             "X-Ray tracing is off on purpose (CLAUDE.md 7: Tracer off). It is paid per "
@@ -58,16 +61,24 @@ BY_STACK: dict[str, dict[str, str]] = {
         ),
     },
     "CivicShield-Api": {
+        "AwsSolutions-IAM5": (
+            "ses:ListEmailIdentities supports no resource-level permissions, so AWS "
+            "requires '*' (used to avoid duplicate subscriptions and cap them at 50). "
+            "ses:CreateEmailIdentity/TagResource are scoped to this account's SES identities "
+            "(identity/*), because each subscriber's address names its own identity."
+        ),
         "AwsSolutions-APIG1": (
             "Access logging IS enabled: JSON access logs to /aws/apigateway/civicshield-api "
             "(7 days), set on the CfnStage via a property override that cdk-nag cannot see."
         ),
         "AwsSolutions-APIG4": (
-            "Read routes are a public, read-only dashboard feed by design. The two routes "
-            "that cause work (POST /api/cycle/run, /api/simulate) check a secret demo key "
-            "(SSM SecureString, constant-time compare). /api/subscribe is public but SNS "
-            "requires email confirmation. All routes are throttled (5 rps, burst 10), and an "
-            "IAM/JWT authorizer would require a sign-in flow the demo does not need."
+            "Read routes are a public, read-only dashboard feed by design. The routes "
+            "that cause work (POST /api/cycle/run, /api/simulate, /api/warm) check a secret "
+            "demo key (SSM SecureString, constant-time compare). /api/route is public but "
+            "only calls the paid road router with the demo key. /api/subscribe is public "
+            "but SES requires the address owner to click a verification link. All routes "
+            "are throttled (5 rps, burst 10), and an IAM/JWT authorizer would require a "
+            "sign-in flow the demo does not need."
         ),
     },
     "CivicShield-Web": {

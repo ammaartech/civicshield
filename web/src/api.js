@@ -2,6 +2,16 @@
 // (CloudFront routes /api/* to API Gateway), proxied by Vite in development.
 
 const BASE = "/api";
+export const KEY_STORE = "civicshield.demoKey";
+
+// The presenter's demo key (Operator panel). Never in the bundle: typed in once.
+export function readKey() {
+  try {
+    return localStorage.getItem(KEY_STORE) || "";
+  } catch {
+    return "";
+  }
+}
 
 async function request(path, { method = "GET", body, key } = {}) {
   const headers = { Accept: "application/json" };
@@ -35,6 +45,10 @@ export const api = {
   latestCycle: () => request("/cycles/latest").catch((e) => (e.status === 404 ? null : Promise.reject(e))),
   alerts: () => request("/alerts"),
   subscribe: (email) => request("/subscribe", { method: "POST", body: { email } }),
+  // Road geometry (AWS Location) only with the demo key; otherwise a ward-to-ward route.
+  route: (lat, lon) => request("/route", { method: "POST", key: readKey() || undefined, body: { lat, lon } }),
+  warm: (key) => request("/warm", { method: "POST", key }),
   runCycle: (key) => request("/cycle/run", { method: "POST", key }),
-  simulate: (key, scenario) => request("/simulate", { method: "POST", key, body: { scenario } }),
+  simulate: (key, scenario, runCycle = false) =>
+    request("/simulate", { method: "POST", key, body: { scenario, run_cycle: runCycle } }),
 };

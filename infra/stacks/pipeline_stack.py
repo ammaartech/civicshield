@@ -15,7 +15,11 @@ Cost notes
 - arm64 Lambdas, 256 MB, tight timeouts, no VPC (so no NAT Gateway).
 - Every log group is created here with 7-day retention (Lambda, Step Functions,
   IoT rule errors), so nothing is kept forever.
-- Scheduler is DISABLED until `py tasks.py demo-on`.
+- Scheduler is DISABLED until `py tasks.py demo-on`. So is the keep-warm
+  schedule (a 1-row ping to the model every 5 min during a demo, ~USD 0.001/day),
+  which keeps the serverless endpoint out of its ~11 s cold start.
+- Alert emails: HTML via Amazon SES to verified subscribers (free tier / USD 0.10
+  per 1000), with the SNS topic as the plain-text fallback.
 """
 
 from __future__ import annotations
@@ -46,6 +50,8 @@ DEVICE_CSR = ROOT / "simulator" / "device.csr"  # public CSR, committed (iot_set
 THING_NAME = "civicshield-sensor-sim"
 TOPIC_FILTER = "civicshield/sensors/+"
 SCHEDULE_NAME = "civicshield-predict-cycle"
+WARM_SCHEDULE_NAME = "civicshield-keep-warm"
+ALERTS_PARAM_PREFIX = f"{SSM_PREFIX}/alerts"  # sender + dashboard-url (py tasks.py alert-sender)
 STATE_MACHINE_NAME = "civicshield-predict-cycle"
 TOPIC_NAME = "civicshield-alerts"
 
@@ -115,14 +121,27 @@ class PipelineStack(Stack):
 
         persist = self.function(
             "persist_and_alert",
-            timeout=20,
+            timeout=30,  # room for SES's 1 email/s sandbox rate (max 10 recipients)
             environment={
                 "WARD_RISK_TABLE": "WardRisk",
                 "CYCLE_RUNS_TABLE": "CycleRuns",
                 "TOPIC_ARN": self.topic.topic_arn,
+                "ALERTS_PARAM_PREFIX": ALERTS_PARAM_PREFIX,
             },
         )
-        self._read(persist, "static/wards.json")
+        self._read(persist, "static/wards.json", "static/hospitals.json")
+        persist.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameters"],
+            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{ALERTS_PARAM_PREFIX}/*"],
+        ))  # fmt: skip
+        persist.add_to_role_policy(iam.PolicyStatement(
+            actions=["ses:SendEmail"],  # sender + (SES sandbox) recipient identities
+            resources=[f"arn:aws:ses:{self.region}:{self.account}:identity/*"],
+        ))  # fmt: skip
+        # ListEmailIdentities has no resource-level permissions: AWS requires "*".
+        persist.add_to_role_policy(
+            iam.PolicyStatement(actions=["ses:ListEmailIdentities"], resources=["*"])
+        )
         persist.add_to_role_policy(iam.PolicyStatement(
             actions=["dynamodb:BatchGetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem"],
             resources=[f"{table_arn}/WardRisk"],
@@ -166,8 +185,30 @@ class PipelineStack(Stack):
             ),
         )
 
+        # Keep-warm: during a demo, ping the model every 5 min so no cycle pays the
+        # serverless cold start. DISABLED by default; demo-on/demo-off toggle it.
+        model.grant_invoke(sched_role)
+        scheduler.CfnSchedule(
+            self,
+            "KeepWarmSchedule",
+            name=WARM_SCHEDULE_NAME,
+            description="1-row model ping every 5 min. DISABLED by default: py tasks.py demo-on",
+            schedule_expression="rate(5 minutes)",
+            state="DISABLED",
+            flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(mode="OFF"),
+            target=scheduler.CfnSchedule.TargetProperty(
+                arn=model.function_arn,
+                role_arn=sched_role.role_arn,
+                input=json.dumps({"warm": True}),
+                retry_policy=scheduler.CfnSchedule.RetryPolicyProperty(
+                    maximum_retry_attempts=0, maximum_event_age_in_seconds=120
+                ),
+            ),
+        )
+
         self.simulate_fn = simulate
         for name, value in {
+            "pipeline/warm-schedule-name": WARM_SCHEDULE_NAME,
             "pipeline/state-machine-arn": self.state_machine.state_machine_arn,
             "pipeline/topic-arn": self.topic.topic_arn,
             "pipeline/schedule-name": SCHEDULE_NAME,

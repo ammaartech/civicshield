@@ -12,6 +12,7 @@ from stacks.pipeline_stack import PipelineStack
 ACCOUNT = "123456789012"
 ALLOWED_WILDCARDS = {
     "iot:DescribeEndpoint",  # no resource-level permissions
+    "ses:ListEmailIdentities",  # no resource-level permissions
     # Step Functions log delivery to CloudWatch Logs (vended logs) requires "*":
     "logs:CreateLogDelivery",
     "logs:GetLogDelivery",

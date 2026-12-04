@@ -19,13 +19,14 @@ It runs entirely on serverless AWS in `ap-south-1`, costs **$0 when idle**, and 
 |---|---|---|---|
 | Sensor ingest | **AWS IoT Core** rule → Lambda | Kinesis Data Streams / Firehose | Kinesis bills per shard-hour (~USD 12/month per shard in ap-south-1, even idle). IoT Core bills per message, a fraction of a cent here. |
 | Orchestration | **Step Functions Express** | Step Functions Standard | Express bills per request and duration (~USD 0.000001 per cycle). Standard bills per state transition, ~25× more for this 7-state flow. |
-| Inference | **SageMaker Serverless Inference** (1024 MB, max concurrency 2) | Real-time endpoint (instance-backed) | The smallest real-time instance runs 24/7 (~USD 45+/month). Serverless bills only for inference time: idle costs nothing, one batched call per cycle. |
+| Inference | **SageMaker Serverless Inference** (1024 MB, max concurrency 2) | Real-time endpoint (instance-backed), provisioned concurrency | The smallest real-time instance runs 24/7 (~USD 45+/month). Serverless bills only for inference time: idle costs nothing, one batched call per cycle. During a demo, a 5-minute keep-warm ping (~USD 0.001/day, off by default) avoids the ~11 s cold start instead of paying for provisioned concurrency. |
 | Training | Local XGBoost (same script runs as a SageMaker script-mode job) | SageMaker Studio / notebook instances | Notebooks bill while left open. The account's SageMaker training quota is 0, so the launcher checks the quota and falls back to local training. |
 | Storage | **DynamoDB** on-demand + TTL, **S3** (lifecycle: raw/ expires after 14 days) | RDS / Aurora / Redshift / OpenSearch | Databases bill per hour even idle. 30 wards × 96 cycles/day fits DynamoDB on-demand at about $0. |
 | ETL | **Lambda** | Glue / EMR | Glue bills per DPU-hour with a 1-minute minimum. Feature-building 30 rows takes ~100 ms in Lambda. |
 | API | **API Gateway HTTP API** + 1 Lambda | REST API | HTTP API is ~70% cheaper (USD 1.00 vs 3.50 per million) and has everything used here: throttling and Lambda proxy. |
 | Networking | No VPC (public serverless endpoints with IAM) | NAT Gateway, VPC Lambdas, Elastic IPs | A NAT Gateway alone is ~USD 40/month in ap-south-1, idle or not. |
-| Alerts | **SNS email** | SNS SMS | SMS in India needs DLT registration and is paid per message. |
+| Alerts | **Amazon SES** HTML email to verified subscribers, **SNS email** as the plain-text fallback (and for alarms) | SNS SMS, a third-party email API | SES is USD 0.10 per 1,000 emails, and the plain-text SNS path keeps alerts flowing if SES is not set up. SMS in India needs DLT registration and is paid per message. |
+| Route to care | Dijkstra on the 30-ward graph picks the hospital; **AWS Location Service** (`geo-routes` CalculateRoutes) draws the road route around flooded wards | Google Maps / Mapbox APIs, a self-hosted routing server (OSRM on EC2) | Location Service bills per request (USD 0.50 per 1,000 routes), with no resource to create and nothing idle. A routing server would run 24/7. Without the demo key the API returns a free ward-to-ward route, so public visitors cannot run up cost. |
 | Compute | **Lambda arm64**, 256 MB (measured peak 91–107 MB) | EC2, ECS/EKS, load balancers | Graviton is ~20% cheaper per GB-second. Everything here is event-driven. |
 | Config & secrets | **SSM Parameter Store** (Standard tier) | Secrets Manager | Standard parameters are free. Secrets Manager is USD 0.40 per secret per month. |
 | Observability | **CloudWatch** logs (7-day retention everywhere), 1 dashboard, 2 alarms | X-Ray, long log retention | Retention bounds log storage. 3 dashboards and 10 alarms are free. Powertools EMF metrics need no PutMetricData calls. |
@@ -81,6 +82,7 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | enable / disable the 15-minute schedule | `py tasks.py demo-on` / `py tasks.py demo-off` | `make demo-on` / `make demo-off` |
 | publish simulated sensor readings (cloud, no setup) | `py tasks.py simulate cloudburst` | `make simulate ARGS=cloudburst` |
 | subscribe an email to alerts | `py tasks.py subscribe you@example.com` | `make subscribe ARGS=you@example.com` |
+| send HTML alerts via SES (sender + map link) | `py tasks.py alert-sender you@example.com https://your-dashboard` | `make alert-sender ARGS="you@example.com https://your-dashboard"` |
 | optional laptop MQTT simulator: one-time key/cert setup | `py tasks.py sim-setup` | `make sim-setup` |
 | optional laptop MQTT simulator | `py tasks.py sim --scenario cloudburst` | `make sim ARGS="--scenario cloudburst"` |
 | deploy the HTTP API stack (+ create the demo key) | `py tasks.py deploy-api` | `make deploy-api` |
@@ -143,7 +145,7 @@ The dashboard (`web/`, React + Vite + Leaflet) is a static site. It calls the AP
 - **CloudFront (all-AWS, written but not deployed).** `infra/stacks/web_stack.py` hosts it from a private S3 bucket behind CloudFront with Origin Access Control, and routes `/api/*` to the API. New AWS accounts must be verified by AWS Support before they can create CloudFront distributions, and this account is not yet. After verification: `py tasks.py deploy-web`.
 - **Local.** `py tasks.py web-dev` serves the dashboard at http://localhost:5173, proxying `/api` to the deployed API.
 
-The Operator panel (Simulate sensors / Run cycle now) asks for the demo key once: get it with `py tasks.py api-key`. Anyone can subscribe an email to alerts; SNS sends a confirmation link first.
+The Operator panel (Simulate sensors / Run cycle now) asks for the demo key once: get it with `py tasks.py api-key`. Anyone can subscribe an email to alerts; Amazon SES sends a verification link first (the account is in the SES sandbox, so only verified addresses receive mail).
 
 ## Simulated sensors (no hardware)
 There are no physical sensors. Two software stand-ins publish the same readings (water level, rain-gauge totals, drain blockage) to the IoT topic `civicshield/sensors/<WARD>`:

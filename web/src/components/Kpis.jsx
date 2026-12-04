@@ -17,6 +17,21 @@ function Kpi({ label, value, unit, tone, detail, delay, title }) {
 const ACCESS_TONE = { GOOD: "calm", STRAINED: "amber", CRITICAL: "red", CUT_OFF: "red" };
 const shortName = (h, id) => (h?.name ?? id ?? "").replace(/\s*\(demo\)$/, "");
 
+// ETA card: the planned route (pin or ward) if there is one, else the selected ward.
+function routeEta(route) {
+  const from = route.origin.ward_name;
+  const label = route.origin.ward_name ? `ETA from your route · ${from}` : "ETA to care";
+  if (route.status !== "OK" || !route.route) {
+    return { label, value: "Cut off", unit: "", tone: "red", detail: "No safe route right now" };
+  }
+  const r = route.route;
+  const eta = r.eta_min;
+  const tone = eta > 30 ? "red" : eta > 15 ? "amber" : "calm";
+  const detail = `→ ${shortName({ name: r.hospital_name })}${route.rerouted ? " (rerouted)" : ""}`
+    + (route.normal ? ` · usually ${Math.round(route.normal.eta_min)} min` : "");
+  return { label, value: Math.round(eta), unit: "min", tone, detail, title: detail };
+}
+
 // ETA card for the ward selected on the map: flood-time ETA now vs the normal ETA.
 function selectedEta(ward, hospitalsById) {
   if (!ward) {
@@ -39,34 +54,34 @@ function selectedEta(ward, hospitalsById) {
            tone: ACCESS_TONE[ward.access] ?? "calm", detail, title: detail };
 }
 
-export default function Kpis({ wards, hospitals, cycle, selectedWard, hospitalsById = {} }) {
+export default function Kpis({ wards, hospitals, cycle, selectedWard, hospitalsById = {}, route }) {
   const scored = wards.filter((w) => w.level);
   const high = scored.filter((w) => w.level === "HIGH" || w.level === "SEVERE").length;
   const severe = scored.filter((w) => w.level === "SEVERE").length;
   const far = scored.filter((w) => w.access === "CRITICAL" || w.access === "CUT_OFF").length;
   const cutOff = scored.filter((w) => w.access === "CUT_OFF").length;
   const offline = hospitals.filter((h) => h.offline);
-  const eta = selectedEta(selectedWard, hospitalsById);
+  const eta = route ? routeEta(route) : selectedEta(selectedWard, hospitalsById);
 
   return (
     <section className="kpis" aria-label="Key indicators">
       <Kpi
-        label="High-risk wards"
+        label="Wards on warning or danger"
         value={high}
         unit={`/ ${scored.length || 30}`}
         tone={severe ? "red" : high ? "amber" : "calm"}
-        detail={severe ? `${severe} severe` : "HIGH or SEVERE"}
+        detail={severe ? `${severe} in danger` : "flooding likely"}
         delay={0}
       />
       <Kpi
         label="Wards > 30 min to care"
         value={far}
         tone={cutOff ? "red" : far ? "amber" : "calm"}
-        detail={cutOff ? `${cutOff} cut off` : "critical or cut off"}
+        detail={cutOff ? `${cutOff} with no safe route` : "hard to reach or cut off"}
         delay={70}
       />
       <Kpi
-        label="Hospitals offline"
+        label="Hospitals closed"
         value={offline.length}
         unit={`/ ${hospitals.length || 10}`}
         tone={offline.length ? "red" : "calm"}

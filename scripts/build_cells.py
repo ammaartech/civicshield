@@ -1,4 +1,6 @@
-"""Build web/src/data/wardCells.json: approximate ward shapes for the dashboard map.
+"""Build the approximate ward shapes: web/src/data/wardCells.json for the dashboard
+map, and the same file as data/static/cells.json for the API (ward lookup for a
+dropped pin, and the flooded areas a road route must avoid).
 
 The data has ward centroids, not official BBMP boundaries, so each ward is
 drawn as its Voronoi cell (every point closer to that centroid than to any
@@ -20,7 +22,10 @@ from scipy.spatial import ConvexHull, Voronoi
 
 ROOT = Path(__file__).resolve().parents[1]
 WARDS = ROOT / "data" / "static" / "wards.json"
-OUT = ROOT / "web" / "src" / "data" / "wardCells.json"
+OUTPUTS = (
+    ROOT / "web" / "src" / "data" / "wardCells.json",
+    ROOT / "data" / "static" / "cells.json",
+)
 HULL_MARGIN = 1.35  # scale of the clip hull around its centre
 
 
@@ -93,9 +98,11 @@ def build(wards: list[dict]) -> dict:
 
 def main() -> None:
     wards = json.loads(WARDS.read_text(encoding="utf-8"))["wards"]
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(build(wards), separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"wrote {OUT} ({len(wards)} cells)")
+    text = json.dumps(build(wards), separators=(",", ":")) + "\n"
+    for out in OUTPUTS:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"wrote {out} ({len(wards)} cells)")
 
 
 if __name__ == "__main__":

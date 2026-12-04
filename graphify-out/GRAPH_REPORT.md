@@ -1,32 +1,34 @@
 # Graph Report - CloudComputing  (2026-12-04)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 102 files · ~50,333 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 6 file(s) not represented in the graph (top: (none) 5, .csr 1)
 
 ## Summary
-- 896 nodes · 1850 edges · 45 communities (31 shown, 14 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 41 edges (avg confidence: 0.91)
+- 1022 nodes · 2160 edges · 60 communities (43 shown, 17 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 61 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `84f0720e`
+- Built from commit: `16ec5ad5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Lambda Handlers & AWS Helpers
-- React Dashboard UI
+- api/handler.py
+- theme.js
 - Routing, Features & Alerts
 - Ops & Cost Scripts
 - Handler & API Tests
-- Ward Geometry & Static Data
+- test_static_data.py
 - CI Workflow
 - API/Web Stack Tests
 - Model Training & Evaluation
 - README & Demo Script
 - Task Runner Tests
-- Deploy & Build Tasks
-- Master Build Prompt
+- _cdk
+- navigate.py
 - XGBoost Inference & Tests
 - Monitoring & cdk-nag
 - Project Report Notes
@@ -36,84 +38,95 @@
 - Data Stack (S3, DynamoDB, SSM)
 - Pipeline Stack (Step Functions)
 - Endpoint & Vercel Scripts
-- AWS Command Runner
+- need_venv
 - ML Stack Tests
 - Pipeline Stack Tests
-- Web Stack & Tagging
-- Setup & Git Hooks
-- CDK Synth & Deploy Tasks
+- apply_tags
+- run
+- task_upload_model
 - Web Build & Hosting Tasks
-- Demo Mode Tasks
+- tasks.py
 - CloudWatch Dashboard Metrics
-- Model Fallback Loader
+- aws.py
 - Pure-Python XGB Evaluator
 - Vercel Config
 - ML Stack (Serverless Endpoint)
-- Pipeline Deploy & Sim Setup
+- package.json
+- build_features/handler.py
+- persist_and_alert/handler.py
+- ingest_sensor/handler.py
+- aws.py
+- fetch_weather/handler.py
+- test_api_web_stacks.py
+- build_cells.py
+- App.jsx
+- handler
+- Operator.jsx
+- MapView.jsx
+- Kpis.jsx
+- json
+- RouteCard.jsx
+- scripts
 
 ## God Nodes (most connected - your core abstractions)
 1. `run()` - 32 edges
 2. `need_venv()` - 30 edges
-3. `env()` - 25 edges
-4. `static_doc()` - 19 edges
-5. `XGBModel` - 18 edges
-6. `client()` - 18 edges
-7. `_extra_args()` - 18 edges
-8. `load_handler()` - 15 edges
-9. `handler()` - 15 edges
-10. `template()` - 13 edges
+3. `env()` - 29 edges
+4. `client()` - 23 edges
+5. `static_doc()` - 20 edges
+6. `plan()` - 20 edges
+7. `_extra_args()` - 19 edges
+8. `load_handler()` - 18 edges
+9. `XGBModel` - 17 edges
+10. `handler()` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `test_dry_weather_without_sensor_uses_virtual_sensor()` --calls--> `ward_features()`  [INFERRED]
+  tests/test_routing_features_alerts.py → src/shared/features.py
+- `test_fresh_sensor_overrides_dry_weather()` --calls--> `ward_features()`  [INFERRED]
+  tests/test_routing_features_alerts.py → src/shared/features.py
 - `5.1 Static data (`data/static/`)` --references--> `base_minutes()`  [INFERRED]
   CLAUDE.md → scripts/build_graph.py
 - `main()` --uses--> `XGBModel`  [INFERRED]
   ml/evaluate.py → src/shared/xgb_eval.py
 - `main()` --uses--> `XGBModel`  [INFERRED]
   scripts/invoke_endpoint.py → src/shared/xgb_eval.py
-- `model()` --uses--> `XGBModel`  [INFERRED]
-  tests/test_ml.py → src/shared/xgb_eval.py
-- `test_real_city_cloudburst()` --uses--> `XGBModel`  [INFERRED]
-  tests/test_routing_features_alerts.py → src/shared/xgb_eval.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (45 total, 14 thin omitted)
+## Communities (60 total, 17 thin omitted)
 
-### Community 0 - "Lambda Handlers & AWS Helpers"
-Cohesion: 0.05
-Nodes (42): handler(), _demo_key(), get_ward(), handler(), _json_body(), latest_cycle(), _latest_cycles(), list_hospitals() (+34 more)
+### Community 0 - "api/handler.py"
+Cohesion: 0.14
+Nodes (22): _demo_key(), get_ward(), _json_body(), latest_cycle(), _latest_cycles(), _latest_states(), list_hospitals(), list_wards() (+14 more)
 
-### Community 1 - "React Dashboard UI"
-Cohesion: 0.05
-Nodes (58): @fontsource/geist-mono, @fontsource/geist-sans, leaflet, react, react-dom, vite, @vitejs/plugin-react, dependencies (+50 more)
+### Community 1 - "theme.js"
+Cohesion: 0.34
+Nodes (10): ACCESS_COLORS, ACCESS_HINT, ACCESS_LABEL, ACCESS_MEANING, ACCESS_ORDER, LEVEL_COLORS, LEVEL_HINT, LEVEL_LABEL (+2 more)
 
 ### Community 2 - "Routing, Features & Alerts"
-Cohesion: 0.05
-Nodes (36): handler(), latest_sensors(), load(), _direction(), format_email(), state_changes(), access_for(), fresh() (+28 more)
+Cohesion: 0.06
+Nodes (39): _care_text(), _chip(), group(), headline(), render_html(), render_text(), _risk_text(), subject_line() (+31 more)
 
 ### Community 3 - "Ops & Cost Scripts"
-Cohesion: 0.07
-Nodes (24): main(), _source_tarball(), training_quotas(), build_tarball(), main(), main(), _by_service(), main() (+16 more)
+Cohesion: 0.06
+Nodes (25): main(), _source_tarball(), training_quotas(), build_tarball(), main(), main(), empty_bucket(), main() (+17 more)
 
 ### Community 4 - "Handler & API Tests"
-Cohesion: 0.06
-Nodes (28): aws(), ctx(), FakeContext, load_handler(), static(), api(), call(), _event() (+20 more)
+Cohesion: 0.05
+Nodes (35): aws(), ctx(), FakeContext, load_handler(), static(), api(), call(), _event() (+27 more)
 
-### Community 5 - "Ward Geometry & Static Data"
+### Community 5 - "test_static_data.py"
 Cohesion: 0.06
-Nodes (23): build(), _clip(), main(), base_minutes(), build(), _components(), haversine_km(), main() (+15 more)
+Nodes (33): 0. Your role and mission, 10. Definition of done, 1. Hard guardrails (never violate), 2. Pre-flight checks (Phase 0), 3. Target architecture (build exactly this), 4. Repository structure, 5.1 Static data (`data/static/`), 5.2 DynamoDB `WardRisk` (+25 more)
 
 ### Community 6 - "CI Workflow"
 Cohesion: 0.06
 Nodes (31): concurrency, cancel-in-progress, group, installer, os, jobs, test, include (+23 more)
 
-### Community 7 - "API/Web Stack Tests"
-Cohesion: 0.13
-Nodes (3): data_bucket_name(), test_api_function_config_matches_handler(), test_every_handler_route_is_wired()
-
 ### Community 8 - "Model Training & Evaluation"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (10): best_recall_threshold(), main(), metrics_at(), plot_confusion(), generate(), load_csv(), main(), split() (+2 more)
 
 ### Community 9 - "README & Demo Script"
@@ -124,49 +137,45 @@ Nodes (23): 0:00 – 0:45 · The problem, 0:45 – 1:45 · Architecture (show `d
 Cohesion: 0.11
 Nodes (15): build_env(), find_secrets(), venv_python(), _run_tasks(), test_env_drops_exported_credentials(), test_env_pins_profile_and_region(), test_help_lists_every_task(), test_missing_optional_tool_returns_none() (+7 more)
 
-### Community 11 - "Deploy & Build Tasks"
-Cohesion: 0.11
-Nodes (12): need_venv(), task_api_key(), task_build_cells(), task_cost(), task_deploy(), task_deploy_api(), task_deploy_data(), task_diagram() (+4 more)
+### Community 11 - "_cdk"
+Cohesion: 0.12
+Nodes (10): _cdk(), task_api_key(), task_deploy(), task_deploy_api(), task_deploy_data(), task_deploy_monitoring(), task_diff(), task_seed() (+2 more)
 
-### Community 12 - "Master Build Prompt"
-Cohesion: 0.10
-Nodes (20): 0. Your role and mission, 10. Definition of done, 1. Hard guardrails (never violate), 2. Pre-flight checks (Phase 0), 3. Target architecture (build exactly this), 4. Repository structure, 5.1 Static data (`data/static/`), 5.2 DynamoDB `WardRisk` (+12 more)
+### Community 12 - "navigate.py"
+Cohesion: 0.08
+Nodes (22): flood_weighted_minutes(), haversine_km(), in_ring(), WardLocator, _graph_options(), _leg_min(), plan(), finish() (+14 more)
 
 ### Community 13 - "XGBoost Inference & Tests"
-Cohesion: 0.18
-Nodes (10): model_s3_key(), XGBModel, _predict(), test_clear_weather_is_all_low(), test_cloudburst_cell_is_severe_and_knocks_out_a_hospital(), test_evaluator_handles_missing_and_rejects_bad_rows(), test_evaluator_rejects_other_objectives(), test_heavy_rain_hits_hotspots_not_high_ground() (+2 more)
+Cohesion: 0.19
+Nodes (10): level_for(), XGBModel, model(), _predict(), test_clear_weather_is_all_low(), test_cloudburst_cell_is_severe_and_knocks_out_a_hospital(), test_evaluator_handles_missing_and_rejects_bad_rows(), test_evaluator_rejects_other_objectives() (+2 more)
 
 ### Community 14 - "Monitoring & cdk-nag"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (7): ApiStack, MonitoringStack, suppress(), _app(), test_alarms_email_the_alert_topic(), test_alert_topic_lets_cloudwatch_publish(), test_cdk_nag_has_no_unsuppressed_findings()
 
 ### Community 15 - "Project Report Notes"
-Cohesion: 0.11
-Nodes (18): API + dashboard (Phase 4), Architecture (summary), CivicShield: notes for the project report, Cost optimisation, Data: synthetic, and why, Fallback model, Future work, Hardening (Phase 5) (+10 more)
+Cohesion: 0.10
+Nodes (19): API + dashboard (Phase 4), Architecture (summary), CivicShield: notes for the project report, Cost optimisation, Data: synthetic, and why, Fallback model, Future work, Hardening (Phase 5) (+11 more)
 
 ### Community 16 - "Lambda Packaging & Layers"
-Cohesion: 0.14
+Cohesion: 0.16
 Nodes (3): _CopySharedPackage, layers(), python_function()
 
 ### Community 17 - "Train, Test & Sim Tasks"
 Cohesion: 0.11
 Nodes (9): _extra_args(), task_check_commit_msg(), task_destroy(), task_evaluate(), task_invoke(), task_sim(), task_test(), task_train() (+1 more)
 
-### Community 18 - "Dataset & Sensor Simulator"
-Cohesion: 0.20
-Nodes (3): main(), write_csv(), main()
-
 ### Community 19 - "Data Stack (S3, DynamoDB, SSM)"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (7): DataStack, template(), test_bucket_is_private_encrypted_and_expires_raw(), test_bucket_policy_denies_plain_http(), test_no_hidden_compute_or_cost(), test_ssm_parameters(), test_tables_on_demand_with_ttl()
 
 ### Community 21 - "Endpoint & Vercel Scripts"
-Cohesion: 0.24
-Nodes (6): main(), parse_predictions(), to_csv(), api_domain(), config(), main()
+Cohesion: 0.21
+Nodes (4): main(), parse_predictions(), to_csv(), main()
 
-### Community 22 - "AWS Command Runner"
-Cohesion: 0.19
-Nodes (8): _aws_account(), run(), task_bootstrap(), task_build_graph(), task_cycle(), task_fmt(), task_preflight(), _venv_version()
+### Community 22 - "need_venv"
+Cohesion: 0.12
+Nodes (9): need_venv(), task_build_cells(), task_build_graph(), task_cost(), task_cycle(), task_deploy_pipeline(), task_diagram(), task_fmt() (+1 more)
 
 ### Community 23 - "ML Stack Tests"
 Cohesion: 0.24
@@ -176,51 +185,107 @@ Nodes (8): template(), _template(), test_endpoint_is_serverless_never_instance_b
 Cohesion: 0.26
 Nodes (9): template(), test_each_function_gets_the_config_its_handler_reads(), test_every_log_group_keeps_7_days(), test_iot_rule_and_scoped_policy(), test_lambdas_are_arm64_py312_without_vpc(), test_no_forbidden_services(), test_only_documented_wildcards(), test_schedule_is_disabled_by_default() (+1 more)
 
-### Community 25 - "Web Stack & Tagging"
+### Community 25 - "apply_tags"
 Cohesion: 0.18
 Nodes (3): apply_tags(), WebStack, templates()
 
-### Community 26 - "Setup & Git Hooks"
-Cohesion: 0.24
-Nodes (5): _install_commit_msg_hook(), _install_pre_commit_hook(), _python312(), task_scan_secrets(), task_setup()
-
-### Community 27 - "CDK Synth & Deploy Tasks"
-Cohesion: 0.18
-Nodes (6): _cdk(), task_deploy_ml(), task_deploy_monitoring(), task_diff(), task_synth(), task_upload_model()
+### Community 26 - "run"
+Cohesion: 0.21
+Nodes (8): _aws_account(), _python312(), run(), task_bootstrap(), task_preflight(), task_scan_secrets(), task_setup(), _venv_version()
 
 ### Community 28 - "Web Build & Hosting Tasks"
 Cohesion: 0.22
 Nodes (6): _npm(), task_deploy_web(), task_url(), task_web_build(), task_web_dev(), tool()
 
-### Community 29 - "Demo Mode Tasks"
-Cohesion: 0.20
-Nodes (6): Cross-platform rule (team members use Windows and macOS), _ops(), task_demo_off(), task_demo_on(), task_simulate(), task_subscribe()
+### Community 29 - "tasks.py"
+Cohesion: 0.12
+Nodes (11): Cross-platform rule (team members use Windows and macOS), _install_commit_msg_hook(), _install_pre_commit_hook(), _ops(), task_alert_sender(), task_demo_off(), task_demo_on(), task_lint() (+3 more)
 
-### Community 31 - "Model Fallback Loader"
-Cohesion: 0.22
-Nodes (3): handler(), local_model(), model()
+### Community 31 - "aws.py"
+Cohesion: 0.17
+Nodes (4): handler(), local_model(), parse_predictions(), warm()
 
 ### Community 33 - "Vercel Config"
 Cohesion: 0.25
 Nodes (7): buildCommand, framework, headers, installCommand, outputDirectory, rewrites, $schema
 
+### Community 36 - "package.json"
+Cohesion: 0.11
+Nodes (23): @fontsource/geist-mono, @fontsource/geist-sans, leaflet, react, react-dom, vite, @vitejs/plugin-react, dependencies (+15 more)
+
+### Community 45 - "build_features/handler.py"
+Cohesion: 0.06
+Nodes (24): _by_service(), main(), _period(), _print(), handler(), latest_sensors(), load(), handler() (+16 more)
+
+### Community 46 - "persist_and_alert/handler.py"
+Cohesion: 0.17
+Nodes (9): alert_settings(), build_current(), handler(), previous_state(), send_alert(), summary(), verified_recipients(), dynamodb() (+1 more)
+
+### Community 47 - "ingest_sensor/handler.py"
+Cohesion: 0.14
+Nodes (5): handler(), handler(), InvalidReading, validate(), OutsideCity
+
+### Community 48 - "aws.py"
+Cohesion: 0.20
+Nodes (6): _road(), client(), get_json(), put_json(), static_doc(), to_ddb()
+
+### Community 49 - "fetch_weather/handler.py"
+Cohesion: 0.32
+Nodes (5): build_url(), fetch(), handler(), parse(), summarise()
+
+### Community 50 - "test_api_web_stacks.py"
+Cohesion: 0.16
+Nodes (3): test_api_function_config_matches_handler(), test_api_iam_has_no_wildcards(), test_every_handler_route_is_wired()
+
+### Community 51 - "build_cells.py"
+Cohesion: 0.24
+Nodes (3): build(), _clip(), main()
+
+### Community 52 - "App.jsx"
+Cohesion: 0.29
+Nodes (9): App(), Guard, SIDE_TABS, AlertFeed(), Legend(), Spark(), WardPanel(), ago() (+1 more)
+
+### Community 54 - "Operator.jsx"
+Cohesion: 0.29
+Nodes (8): api, KEY_STORE, readKey(), cycleText(), describe(), Operator(), act(), SCENARIOS
+
+### Community 55 - "MapView.jsx"
+Cohesion: 0.33
+Nodes (7): hospitalIcon(), isAlarm(), MapView(), PIN_ICON, styleFor(), WARD_ORIGIN_ICON, fmtPct()
+
+### Community 56 - "Kpis.jsx"
+Cohesion: 0.52
+Nodes (6): ACCESS_TONE, Kpi(), Kpis(), routeEta(), selectedEta(), shortName()
+
+### Community 57 - "json"
+Cohesion: 0.53
+Nodes (3): api_domain(), config(), main()
+
+### Community 58 - "RouteCard.jsx"
+Cohesion: 0.60
+Nodes (5): Intro(), RouteCard(), shortName(), accessForEta(), fmtMin()
+
+### Community 59 - "scripts"
+Cohesion: 0.50
+Nodes (4): scripts, build, dev, preview
+
 ## Knowledge Gaps
-- **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Cross-platform rule (team members use Windows and macOS)` connect `Demo Mode Tasks` to `Master Build Prompt`, `AWS Command Runner`?**
-  _High betweenness centrality (0.019) - this node is a cross-community bridge._
-- **Should `Lambda Handlers & AWS Helpers` be split into smaller, more focused modules?**
-  _Cohesion score 0.051058046981168705 - nodes in this community are weakly interconnected._
-- **Why does `base_minutes()` connect `Ward Geometry & Static Data` to `Master Build Prompt`?**
+- **Why does `handler()` connect `fetch_weather/handler.py` to `api/handler.py`, `aws.py`?**
   _High betweenness centrality (0.018) - this node is a cross-community bridge._
-- **Should `React Dashboard UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.05368421052631579 - nodes in this community are weakly interconnected._
+- **Should `api/handler.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.14414414414414414 - nodes in this community are weakly interconnected._
+- **Why does `static_doc()` connect `aws.py` to `api/handler.py`, `build_features/handler.py`, `persist_and_alert/handler.py`, `ingest_sensor/handler.py`, `fetch_weather/handler.py`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **Should `Routing, Features & Alerts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0546583850931677 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05839727195225917 - nodes in this community are weakly interconnected._
 - **Should `Ops & Cost Scripts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0655367231638418 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.061955965181771634 - nodes in this community are weakly interconnected._
 - **Should `Handler & API Tests` be split into smaller, more focused modules?**
-  _Cohesion score 0.06038961038961039 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.050724637681159424 - nodes in this community are weakly interconnected._
+- **Should `test_static_data.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.05507246376811594 - nodes in this community are weakly interconnected._

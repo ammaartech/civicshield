@@ -18,18 +18,43 @@ export const ACCESS_COLORS = {
 export const LEVEL_ORDER = ["LOW", "MEDIUM", "HIGH", "SEVERE"];
 export const ACCESS_ORDER = ["GOOD", "STRAINED", "CRITICAL", "CUT_OFF"];
 
+// Plain wording for people. The API keeps the codes (LOW, CUT_OFF, ...);
+// src/shared/constants.py has the same labels for the alert emails.
+export const LEVEL_LABEL = { LOW: "Low", MEDIUM: "Watch", HIGH: "Warning", SEVERE: "Danger" };
+export const LEVEL_MEANING = {
+  LOW: "Flooding unlikely",
+  MEDIUM: "Flooding possible",
+  HIGH: "Flooding likely",
+  SEVERE: "Flooding very likely, roads impassable",
+};
+export const ACCESS_LABEL = {
+  GOOD: "Good access",
+  STRAINED: "Slower access",
+  CRITICAL: "Hard to reach",
+  CUT_OFF: "No safe route",
+};
+export const ACCESS_MEANING = {
+  GOOD: "Hospital within 15 min",
+  STRAINED: "Nearest open hospital 15–30 min away",
+  CRITICAL: "Nearest open hospital over 30 min away",
+  CUT_OFF: "Ambulances cannot get through",
+};
+
 export const LEVEL_HINT = {
-  LOW: "P < 0.35",
-  MEDIUM: "0.35 – 0.60",
-  HIGH: "0.60 – 0.80",
-  SEVERE: "P ≥ 0.80 · impassable",
+  LOW: "under 35%",
+  MEDIUM: "35–60%",
+  HIGH: "60–80%",
+  SEVERE: "80%+ · impassable",
 };
 export const ACCESS_HINT = {
   GOOD: "≤ 15 min",
-  STRAINED: "≤ 30 min",
+  STRAINED: "15–30 min",
   CRITICAL: "> 30 min",
   CUT_OFF: "no route",
 };
+
+export const accessForEta = (m) =>
+  m === null || m === undefined ? "CUT_OFF" : m <= 15 ? "GOOD" : m <= 30 ? "STRAINED" : "CRITICAL";
 
 export const fmtMin = (m) => (m === null || m === undefined ? "—" : `${Math.round(m)} min`);
 export const fmtPct = (p) => (p === null || p === undefined ? "—" : `${Math.round(p * 100)}%`);

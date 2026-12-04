@@ -33,7 +33,7 @@ def latest_sensors(bucket: str) -> dict[str, dict[str, Any]]:
             logger.exception("could not read sensor file", extra={"key": key})
             return None
 
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=30) as pool:  # one round trip for 30 wards
         docs = list(pool.map(load, keys))
     return {d["ward_id"]: d for d in docs if d and "ward_id" in d}
 

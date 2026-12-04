@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { ACCESS_COLORS, LEVEL_COLORS, fmtMin, fmtPct, fmtTime } from "../theme.js";
+import {
+  ACCESS_COLORS, ACCESS_LABEL, ACCESS_MEANING, LEVEL_COLORS, LEVEL_LABEL, LEVEL_MEANING, fmtMin, fmtPct, fmtTime,
+} from "../theme.js";
 
 function Spark({ history }) {
   if (!history || history.length < 2) return <p className="muted">History builds up each cycle.</p>;
@@ -40,7 +42,7 @@ export default function WardPanel({ ward, hospitalsById, onClose }) {
     return (
       <section className="panel panel--empty">
         <h2>Ward detail</h2>
-        <p className="muted">Select a ward on the map to see its flood probability, travel times and the hospital to send patients to.</p>
+        <p className="muted">Select a ward on the map to see its chance of flooding, travel times and the hospital to send patients to.</p>
       </section>
     );
   }
@@ -73,18 +75,22 @@ export default function WardPanel({ ward, hospitalsById, onClose }) {
           </div>
           <div className="ward__stats">
             <div>
-              <span className="eyebrow">P(flood)</span>
+              <span className="eyebrow">Chance of flood</span>
               <strong className="mono">{fmtPct(ward.flood_prob)}</strong>
             </div>
             <div>
-              <span className="eyebrow">Level</span>
-              <strong style={{ color: LEVEL_COLORS[ward.level] }}>{ward.level}</strong>
+              <span className="eyebrow">Flood risk</span>
+              <strong><i className="swatch" style={{ background: LEVEL_COLORS[ward.level] }} />{LEVEL_LABEL[ward.level]}</strong>
             </div>
             <div>
-              <span className="eyebrow">Access</span>
-              <strong style={{ color: ACCESS_COLORS[ward.access] }}>{ward.access.replace("_", " ")}</strong>
+              <span className="eyebrow">Hospital access</span>
+              <strong><i className="swatch" style={{ background: ACCESS_COLORS[ward.access] }} />{ACCESS_LABEL[ward.access]}</strong>
             </div>
           </div>
+
+          <p className="ward__meaning">
+            {LEVEL_MEANING[ward.level]}. {ACCESS_MEANING[ward.access]}.
+          </p>
 
           <div className="route">
             <div className="route__row">
@@ -96,7 +102,7 @@ export default function WardPanel({ ward, hospitalsById, onClose }) {
               <span className="eyebrow">Now</span>
               <span>
                 {ward.access === "CUT_OFF"
-                  ? "No safe route: ward impassable or every hospital offline"
+                  ? "No safe route: the ward is flooded or every hospital is closed"
                   : floodH?.name ?? ward.nearest_open_hospital}
                 {rerouted && <em className="tag">rerouted</em>}
               </span>

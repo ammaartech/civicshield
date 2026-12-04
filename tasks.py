@@ -383,12 +383,12 @@ def task_cycle() -> None:
 
 
 def task_demo_on() -> None:
-    """Enable the 15-minute prediction schedule (demo week only)."""
+    """Enable the 15-minute prediction schedule + 5-minute model keep-warm (demo only)."""
     _ops("demo", "on")
 
 
 def task_demo_off() -> None:
-    """Disable the 15-minute prediction schedule."""
+    """Disable the 15-minute prediction schedule and the model keep-warm."""
     _ops("demo", "off")
 
 
@@ -402,6 +402,13 @@ def task_subscribe() -> None:
     if len(_extra_args()) != 1:
         sys.exit("usage: py tasks.py subscribe you@example.com")
     _ops("subscribe", *_extra_args())
+
+
+def task_alert_sender() -> None:
+    """HTML alert emails via SES: alert-sender you@example.com [https://dashboard-url]."""
+    if len(_extra_args()) not in (1, 2):
+        sys.exit("usage: py tasks.py alert-sender you@example.com [https://dashboard-url]")
+    _ops("alerts", *_extra_args())
 
 
 API_STACK = "CivicShield-Api"

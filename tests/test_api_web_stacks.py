@@ -73,10 +73,12 @@ def test_api_function_config_matches_handler(templates) -> None:
 
 
 def test_api_iam_has_no_wildcards(templates) -> None:
+    """Only ses:ListEmailIdentities may use '*' (it has no resource-level permissions)."""
     api, _ = templates
     for policy in api.find_resources("AWS::IAM::Policy").values():
         for st in policy["Properties"]["PolicyDocument"]["Statement"]:
-            assert st["Resource"] != "*", st
+            if st["Resource"] == "*":
+                assert st["Action"] == "ses:ListEmailIdentities", st
 
 
 def test_web_bucket_private_and_served_by_oac(templates) -> None:

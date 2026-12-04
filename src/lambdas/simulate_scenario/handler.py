@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import random
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import Any
 
 from aws_lambda_powertools import Logger, Metrics
@@ -24,6 +26,7 @@ from shared.aws import client, env, static_doc
 logger = Logger()
 metrics = Metrics()
 TOPIC = "civicshield/sensors/{ward}"
+PUBLISH_THREADS = 10  # 30 publishes in ~3 round trips instead of 30
 _iot_data = None
 
 
@@ -72,10 +75,20 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
         targets = tuple(str(t) for t in targets)
 
     batch = readings(wards, scenario, targets, event.get("seed"))
-    pub = iot_data()
-    for r in batch:
+    pub = iot_data()  # boto3 clients are thread-safe
+    published_at = datetime.now(UTC).isoformat(timespec="milliseconds")
+
+    def send(r: dict[str, Any]) -> None:
         pub.publish(topic=TOPIC.format(ward=r["ward_id"]), qos=1, payload=json.dumps(r))
+
+    with ThreadPoolExecutor(max_workers=PUBLISH_THREADS) as pool:
+        list(pool.map(send, batch))  # list() re-raises the first publish error
     metrics.add_metric(name="SimulatedReadingsPublished", unit=MetricUnit.Count, value=len(batch))
     affected = sorted(r["ward_id"] for r in batch if r["scenario"] == scenario)
     logger.info("published scenario", extra={"scenario": scenario, "affected": affected})
-    return {"scenario": scenario, "published": len(batch), "affected_wards": affected}
+    return {
+        "scenario": scenario,
+        "published": len(batch),
+        "affected_wards": affected,
+        "published_at": published_at,
+    }

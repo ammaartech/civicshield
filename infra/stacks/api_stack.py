@@ -29,7 +29,7 @@ from .common import layers, python_function
 DEMO_KEY_PARAM = f"{SSM_PREFIX}/api/demo-key"
 STATE_MACHINE = "civicshield-predict-cycle"
 SIMULATE_FUNCTION = "civicshield-simulate-scenario"
-TOPIC = "civicshield-alerts"
+MODEL_FUNCTION = "civicshield-invoke-model"
 THROTTLE = apigw.ThrottleSettings(burst_limit=10, rate_limit=5)
 ROUTES = {
     "/api/wards": [apigw.HttpMethod.GET],
@@ -37,7 +37,9 @@ ROUTES = {
     "/api/hospitals": [apigw.HttpMethod.GET],
     "/api/cycles/latest": [apigw.HttpMethod.GET],
     "/api/alerts": [apigw.HttpMethod.GET],
+    "/api/route": [apigw.HttpMethod.POST],
     "/api/subscribe": [apigw.HttpMethod.POST],
+    "/api/warm": [apigw.HttpMethod.POST],
     "/api/cycle/run": [apigw.HttpMethod.POST],
     "/api/simulate": [apigw.HttpMethod.POST],
 }
@@ -50,7 +52,7 @@ class ApiStack(Stack):
         bucket = data_bucket_name(account)
         table = f"arn:aws:dynamodb:{region}:{account}:table"
         state_machine_arn = f"arn:aws:states:{region}:{account}:stateMachine:{STATE_MACHINE}"
-        topic_arn = f"arn:aws:sns:{region}:{account}:{TOPIC}"
+        ses_identities = f"arn:aws:ses:{region}:{account}:identity/*"
 
         fn = python_function(
             self,
@@ -61,9 +63,9 @@ class ApiStack(Stack):
                 "BUCKET": bucket,
                 "WARD_RISK_TABLE": "WardRisk",
                 "CYCLE_RUNS_TABLE": "CycleRuns",
-                "TOPIC_ARN": topic_arn,
                 "STATE_MACHINE_ARN": state_machine_arn,
                 "SIMULATE_FUNCTION": SIMULATE_FUNCTION,
+                "MODEL_FUNCTION": MODEL_FUNCTION,
                 "DEMO_KEY_PARAM": DEMO_KEY_PARAM,
             },
         )
@@ -71,22 +73,41 @@ class ApiStack(Stack):
             iam.PolicyStatement(
                 actions=["s3:GetObject"],
                 resources=[
-                    f"arn:aws:s3:::{bucket}/static/wards.json",
-                    f"arn:aws:s3:::{bucket}/static/hospitals.json",
+                    f"arn:aws:s3:::{bucket}/static/{name}"
+                    for name in ("wards.json", "hospitals.json", "graph.json", "cells.json")
                 ],
+            ),
+            # One-click simulate waits for the readings to land (list, no reads).
+            iam.PolicyStatement(
+                actions=["s3:ListBucket"],
+                resources=[f"arn:aws:s3:::{bucket}"],
+                conditions={"StringLike": {"s3:prefix": ["processed/sensors/latest/*"]}},
             ),
             iam.PolicyStatement(
                 actions=["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"],
                 resources=[f"{table}/WardRisk"],
             ),
             iam.PolicyStatement(actions=["dynamodb:Query"], resources=[f"{table}/CycleRuns"]),
-            iam.PolicyStatement(actions=["sns:Subscribe"], resources=[topic_arn]),
+            # Subscribe = SES sends a verification link (tags need TagResource).
+            iam.PolicyStatement(
+                actions=["ses:CreateEmailIdentity", "ses:TagResource"], resources=[ses_identities]
+            ),
+            # ListEmailIdentities has no resource-level permissions: AWS requires "*".
+            iam.PolicyStatement(actions=["ses:ListEmailIdentities"], resources=["*"]),
+            # Road routes (AWS Location Service v2: a provider ARN, no resource to create).
+            iam.PolicyStatement(
+                actions=["geo-routes:CalculateRoutes"],
+                resources=[f"arn:aws:geo-routes:{region}::provider/default"],
+            ),
             iam.PolicyStatement(
                 actions=["states:StartSyncExecution"], resources=[state_machine_arn]
             ),
             iam.PolicyStatement(
                 actions=["lambda:InvokeFunction"],
-                resources=[f"arn:aws:lambda:{region}:{account}:function:{SIMULATE_FUNCTION}"],
+                resources=[
+                    f"arn:aws:lambda:{region}:{account}:function:{name}"
+                    for name in (SIMULATE_FUNCTION, MODEL_FUNCTION)
+                ],
             ),
             # SecureString under the AWS-managed aws/ssm key: its key policy already
             # allows use via SSM by principals in this account, so no kms:* is needed.

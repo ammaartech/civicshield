@@ -14,7 +14,7 @@
   --red: #d64545;
   --amber: #e0a526;
   --green: #2f8f5b;
-  --margin: clamp(16px, 5vw, 96px);
+  --margin: clamp(16px, 3vw, 48px);
   --radius: 20px;
   --pill-h: 54px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -115,35 +115,35 @@ button, input { font: inherit; color: inherit; }
 .brand__name { font-size: 22px; letter-spacing: -0.03em; }
 .topbar__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.intro { padding: 18px 0 4px; }
+.intro { padding: 2px 0 0; }
 .intro__eyebrow { margin: 0 0 10px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 .intro__statement {
   margin: 0;
-  max-width: 24ch;
-  font-size: clamp(30px, 3.6vw, 64px);
+  max-width: 46ch;
+  font-size: clamp(24px, 2.3vw, 38px);
   font-weight: 400;
-  line-height: 1.04;
+  line-height: 1.1;
   letter-spacing: -0.045em;
   text-wrap: balance;
   animation: rise 0.7s both var(--ease);
 }
 .shell--alarm .intro__statement { color: #a12b2b; }
-.intro__meta { margin: 14px 0 0; font-size: 13px; color: var(--ink-2); }
+.intro__meta { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 
 /* ---------------------------------------------------------------- KPIs */
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .kpi {
   --tone: var(--line);
   display: grid;
-  gap: 6px;
-  padding: 18px 22px 20px;
+  gap: 4px;
+  padding: 14px 20px 15px;
   border-radius: var(--radius);
   background: var(--card);
   animation: rise 0.6s both var(--ease);
 }
 .kpi__label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 .kpi__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
-.kpi__value { font-size: clamp(38px, 3.6vw, 60px); line-height: 1; letter-spacing: -0.045em; font-feature-settings: "tnum"; }
+.kpi__value { font-size: clamp(30px, 2.6vw, 44px); line-height: 1; letter-spacing: -0.045em; font-feature-settings: "tnum"; }
 .kpi__value small { font-size: 0.36em; letter-spacing: 0; color: var(--ink-2); margin-left: 6px; }
 .kpi__detail { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi--calm { --tone: var(--green); }
@@ -152,10 +152,18 @@ button, input { font: inherit; color: inherit; }
 .kpi--red .kpi__value { color: var(--red); }
 
 /* ---------------------------------------------------------------- layout */
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; min-height: 0; }
-.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 420px); gap: 12px; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.side__tabs { display: flex; width: 100%; }
+.side__tabs .pill { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font-size: 11px; }
+.tabcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--red); color: #fff; font-size: 11px; line-height: 20px; letter-spacing: 0; }
+.side__body { display: flex; flex-direction: column; min-height: 0; }
+.side__pane { display: flex; flex-direction: column; gap: 12px; }
+.side__pane[hidden] { display: none; }
+/* A clicked ward is what the user asked about: show its detail above the route card. */
+.side__pane--ward-first .ward { order: -1; }
 
-.map-wrap { position: relative; min-height: 600px; border-radius: var(--radius); overflow: hidden; background: var(--muted); }
+.map-wrap { position: relative; min-height: 520px; border-radius: var(--radius); overflow: hidden; background: var(--muted); }
 .map { position: absolute; inset: 0; background: var(--paper); }
 .map-loading, .map-note { position: absolute; z-index: 500; font-size: 12px; color: var(--ink-2); }
 .map-loading { top: 16px; left: 16px; padding: 8px 14px; border-radius: 99px; background: var(--card); }
@@ -223,7 +231,10 @@ button, input { font: inherit; color: inherit; }
 .gauge__mark { position: absolute; top: -3px; width: 1px; height: 12px; background: var(--ink-2); opacity: 0.35; }
 
 .ward__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-.ward__stats strong { display: block; margin-top: 2px; font-size: 22px; font-weight: 400; letter-spacing: -0.03em; }
+.ward__stats strong { display: block; margin-top: 2px; font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -0.03em; }
+/* Scale colours run very light at the low end, so values are ink text with a colour swatch. */
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: 1px; box-shadow: inset 0 0 0 1px rgba(15, 26, 18, 0.18); }
+.ward__stats .swatch { width: 12px; height: 12px; vertical-align: 2px; }
 
 .route { border-radius: 14px; background: var(--paper); overflow: hidden; margin-bottom: 14px; }
 .route__row { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 11px 14px; align-items: center; font-size: 14px; }
@@ -271,8 +282,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .msg--err { color: var(--red); }
 
 /* alert feed */
-.feed { flex: 1; min-height: 180px; display: flex; flex-direction: column; }
-.feed ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 320px; }
+.feed { display: flex; flex-direction: column; }
+.feed ol { list-style: none; margin: 0; padding: 0; }
 .feed__item button {
   width: 100%; display: grid; grid-template-columns: 18px 1fr auto; grid-template-rows: auto auto; column-gap: 8px;
   text-align: left; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 2px; cursor: pointer;
@@ -295,14 +306,30 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(47, 143, 91, 0.5); } 80%, 100% { box-shadow: 0 0 0 8px rgba(47, 143, 91, 0); } }
 @keyframes alarm { 0%, 100% { fill-opacity: 0.85; } 50% { fill-opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) {
+  .route-flow { animation: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ---------------------------------------------------------------- responsive */
+/* Laptop and desktop: the whole console fits one screen. The headline, KPIs and map
+   stay put; only the side panel scrolls, inside its own column. */
+@media (min-width: 1101px) and (min-height: 640px) {
+  .shell { height: 100dvh; min-height: 0; overflow: hidden; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 14px; padding-top: 16px; padding-bottom: 10px; }
+  .map-wrap { min-height: 0; }
+  .side__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 2px; }
+  .foot { padding-top: 4px; }
+}
+@media (min-width: 1101px) and (max-height: 820px) {
+  /* Short laptop screens: trade a little headline size for map height. */
+  .intro__eyebrow { display: none; }
+  .intro__statement { font-size: clamp(22px, 1.9vw, 30px); }
+  .kpi { padding: 10px 18px 12px; }
+  .kpi__value { font-size: clamp(26px, 2.1vw, 34px); }
+  .topbar .pill { --pill-h: 44px; }
+}
 @media (max-width: 1100px) {
   .grid { grid-template-columns: 1fr; }
-  .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .feed { grid-column: span 2; }
+  .map-wrap { min-height: max(420px, 62vh); }
 }
 @media (max-width: 720px) {
   :root { --pill-h: 44px; --radius: 15px; }
@@ -315,9 +342,45 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .topbar__actions, .seg { width: 100%; }
   .seg .pill { flex: 1; min-width: 0; padding: 0 10px; font-size: 11px; }
   .pill--status { width: 100%; justify-content: flex-start; }
-  .side { display: flex; }
-  .map-wrap { min-height: 440px; }
+  .map-wrap { min-height: max(380px, 58vh); }
   .legend { top: auto; bottom: 36px; right: 10px; min-width: 0; padding: 10px 12px; }
   .legend__row small { display: none; }
   .map-note { display: none; }
 }
+
+/* ---------------------------------------------------------------- route to care */
+.map--pin, .map--pin .leaflet-interactive { cursor: crosshair !important; }
+.map-tools { position: absolute; z-index: 500; top: 60px; left: 16px; display: flex; gap: 8px; align-items: center; }
+.map-tools .pill { --pill-h: 44px; padding: 0 16px; font-size: 12px; gap: 8px; background: var(--card); box-shadow: 0 2px 10px rgba(15, 26, 18, 0.12); }
+.map-tools .pill--primary { background: var(--accent); }
+.map-tools svg { width: 16px; height: 16px; fill: currentColor; }
+.map-tools__busy { padding: 6px 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.9); font-size: 12px; color: var(--ink-2); }
+
+.me-pin { position: relative; width: 44px; height: 52px; }
+.me-pin span { /* teardrop, point down */
+  position: absolute; inset: 0 0 8px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
+  background: var(--ink); box-shadow: 0 6px 16px rgba(15, 26, 18, 0.35), 0 0 0 3px #fff; font-size: 0;
+}
+.me-pin::after { /* the label stays upright */
+  content: "You"; position: absolute; inset: 0 0 8px; display: grid; place-items: center;
+  color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0.04em;
+}
+.ward-origin { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgba(var(--accent-rgb), 0.35); }
+.hosp--target { transform: scale(1.35); box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(var(--accent-rgb), 0.55) !important; }
+.route-flow { animation: route-flow 1.2s linear infinite; }
+@keyframes route-flow { to { stroke-dashoffset: -15; } }
+
+.routecard { border-left: 6px solid var(--tone, var(--accent)); }
+.routecard--empty { border-left-color: var(--accent); }
+.routecard__eta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
+.routecard__min { font-size: 56px; line-height: 1; letter-spacing: -0.03em; }
+.routecard__unit { font-size: 18px; color: var(--ink-2); }
+.routecard__delay { font-size: 13px; color: #a1252a; padding: 3px 10px; border-radius: 99px; background: color-mix(in oklch, var(--red) 12%, var(--card)); }
+.routecard__to { margin: 8px 0 12px; font-size: 16px; }
+.routecard__cut { padding: 12px 14px; border-radius: 14px; background: color-mix(in oklch, var(--red) 10%, var(--card)); color: #7d1b1f; }
+.routecard__cut p { margin: 4px 0 0; }
+.routecard__src { margin: 10px 0 0; font-size: 11px; color: var(--ink-2); }
+.routecard__actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.routecard__actions .pill { --pill-h: 42px; padding: 0 16px; font-size: 12px; }
+.small { font-size: 12px; }
+.ward__meaning { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
