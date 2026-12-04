@@ -1,6 +1,4 @@
-import { ACCESS_COLORS, accessForEta, fmtMin } from "../theme.js";
-
-const shortName = (name) => (name ?? "").replace(/\s*\(demo\)$/, "");
+import { ACCESS_COLORS, accessForEta, fmtMin, shortName } from "../theme.js";
 
 function Intro({ onPinMode, pinMode, onLocate }) {
   return (

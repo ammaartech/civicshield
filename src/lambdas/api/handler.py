@@ -1,7 +1,7 @@
 """CivicShield HTTP API: one Lambda, routes inside (API Gateway HTTP API, payload v2).
 
-Served to browsers through CloudFront under /api/* (same origin as the dashboard,
-so no CORS is configured at all).
+Browsers reach it through the dashboard's host, which forwards /api/* here (Vercel
+rewrites in production, the Vite proxy locally). Same origin, so no CORS at all.
 
   GET  /api/wards              latest state of all 30 wards (one BatchGetItem)
   GET  /api/wards/{id}         latest + last 24 h history for one ward
@@ -44,7 +44,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 
 from shared.aws import client, dynamodb, env, from_ddb, static_doc, table
-from shared.constants import CYCLE_PK, LATEST_PREFIX, LATEST_SK, S3_SENSOR_LATEST
+from shared.constants import CYCLE_PK, LATEST_PREFIX, LATEST_SK, S3_SENSOR_LATEST, TAGS
 from shared.navigate import OutsideCity, RoadRoute, plan
 from shared.physics import SCENARIOS
 
@@ -270,9 +270,9 @@ def subscribe() -> dict[str, Any]:
                 "message": "Already subscribed (or awaiting the verification click)."}  # fmt: skip
     if len(existing) >= MAX_SUBSCRIBERS:
         raise ServiceError(429, "subscriber limit reached for this demo")
-    ses.create_email_identity(EmailIdentity=email, Tags=[
-        {"Key": "project", "Value": "civicshield"}, {"Key": "env", "Value": "demo"},
-        {"Key": "owner", "Value": "faisal"}])  # fmt: skip
+    ses.create_email_identity(
+        EmailIdentity=email, Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()]
+    )
     metrics.add_metric(name="Subscriptions", unit=MetricUnit.Count, value=1)
     return {"status": "pending_confirmation",
             "message": "Check your inbox: click the link from Amazon Web Services to start "

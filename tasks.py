@@ -26,7 +26,14 @@ VENV = ROOT / ".venv"
 IS_WINDOWS = os.name == "nt"
 PY_VERSION = "3.12"
 REGION = "ap-south-1"
-TAGS = {"project": "civicshield", "env": "demo", "owner": "faisal"}
+TAGS = {"project": "civicshield", "env": "demo", "owner": "faisal"}  # = shared.constants.TAGS
+DATA_STACK = "CivicShield-Data"
+ML_STACK = "CivicShield-ML"
+PIPELINE_STACK = "CivicShield-Pipeline"
+API_STACK = "CivicShield-Api"
+WEB_STACK = "CivicShield-Web"  # opt-in CloudFront hosting (needs AWS account verification)
+MONITORING_STACK = "CivicShield-Monitoring"
+AWS_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK, MONITORING_STACK)
 _ENV_CREDENTIALS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
 
 # Per-user install locations checked when a tool is not on PATH (no-admin installs).
@@ -201,6 +208,35 @@ def _install_commit_msg_hook() -> None:
     print(f"Installed no-AI-co-author commit-msg hook: {hook}")
 
 
+def _extra_args() -> list[str]:
+    """Arguments after the task name, passed through to the script
+    (e.g. `py tasks.py invoke --scenario clear`)."""
+    return sys.argv[2:]
+
+
+def _script(path: str, *args: str, check: bool = True) -> None:
+    """Run a repo script with the venv interpreter."""
+    run(need_venv(), str(ROOT / path), *args, check=check)
+
+
+def _cdk(*args: str) -> None:
+    need_venv()
+    tool("node")  # jsii (Python CDK) needs Node; fail early with an install hint
+    run(tool("cdk"), *args)
+
+
+def _deploy(*stacks: str) -> None:
+    _cdk("deploy", *stacks, "--require-approval", "never", *_extra_args())
+
+
+def _npm(*args: str, env: Mapping[str, str] = ENV, check: bool = True) -> None:
+    """npm in web/ (npm.cmd on Windows); installs node_modules first if missing."""
+    web, npm = ROOT / "web", tool("npm")
+    if not (web / "node_modules").is_dir():
+        subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=web, env=ENV, check=True)
+    subprocess.run([npm, *args], cwd=web, env=dict(env), check=check)
+
+
 def _aws_account(aws: str) -> str:
     arn = run(aws, "sts", "get-caller-identity", "--query", "Arn", "--output", "text", capture=True)
     if arn.endswith(":root"):
@@ -282,170 +318,124 @@ def task_fmt() -> None:
 
 def task_cost() -> None:
     """Month-to-date cost report (credits excluded)."""
-    run(need_venv(), str(ROOT / "scripts" / "cost_report.py"))
-
-
-DATA_STACK = "CivicShield-Data"
-
-
-def _cdk(*args: str) -> None:
-    tool("node")  # jsii (Python CDK) needs Node; fail early with an install hint
-    run(tool("cdk"), *args)
+    _script("scripts/cost_report.py")
 
 
 def task_build_graph() -> None:
     """Regenerate data/static/graph.json from wards.json."""
-    run(need_venv(), str(ROOT / "scripts" / "build_graph.py"))
+    _script("scripts/build_graph.py")
 
 
 def task_synth() -> None:
     """Synthesize all CDK stacks into cdk.out (no AWS changes)."""
-    need_venv()
     _cdk("synth", "--quiet")
 
 
 def task_diff() -> None:
     """Show what a deploy would change (read-only)."""
-    need_venv()
     _cdk("diff")
 
 
 def task_seed() -> None:
     """Upload data/static/*.json to the data bucket (static/)."""
-    run(need_venv(), str(ROOT / "scripts" / "seed_static.py"))
+    _script("scripts/seed_static.py")
 
 
 def task_deploy_data() -> None:
     """Deploy the data stack (S3, DynamoDB, SSM), then seed static data."""
-    need_venv()
-    _cdk("deploy", DATA_STACK, "--require-approval", "never")
+    _deploy(DATA_STACK)
     task_seed()
-
-
-ML_STACK = "CivicShield-ML"
-
-
-def _extra_args() -> list[str]:
-    """Arguments after the task name, passed through to the script
-    (e.g. `py tasks.py invoke --scenario clear`)."""
-    return sys.argv[2:]
 
 
 def task_train() -> None:
     """Generate the synthetic dataset and train the XGBoost model locally."""
-    py = need_venv()
-    run(py, str(ROOT / "ml" / "generate_dataset.py"))
-    run(py, str(ROOT / "ml" / "train.py"), *_extra_args())
+    _script("ml/generate_dataset.py")
+    _script("ml/train.py", *_extra_args())
 
 
 def task_evaluate() -> None:
     """Score the committed model on a fresh hold-out set; redraw the confusion matrix."""
-    run(need_venv(), str(ROOT / "ml" / "evaluate.py"), *_extra_args())
+    _script("ml/evaluate.py", *_extra_args())
 
 
 def task_train_sagemaker() -> None:
     """SageMaker training job (quota-checked; dry run unless --yes)."""
-    run(need_venv(), str(ROOT / "ml" / "launch_training_job.py"), *_extra_args())
+    _script("ml/launch_training_job.py", *_extra_args())
 
 
 def task_upload_model() -> None:
     """Pack the committed model as model.tar.gz and upload it to S3 (idempotent)."""
-    run(need_venv(), str(ROOT / "ml" / "package_model.py"))
+    _script("ml/package_model.py")
 
 
 def task_deploy_ml() -> None:
     """Upload the model, then deploy the SageMaker serverless endpoint stack."""
     task_upload_model()
-    _cdk("deploy", ML_STACK, "--require-approval", "never", *_extra_args())
+    _deploy(ML_STACK)
 
 
 def task_invoke() -> None:
     """Invoke the endpoint with all 30 wards; check vs local model; time it."""
-    run(need_venv(), str(ROOT / "scripts" / "invoke_endpoint.py"), *_extra_args())
-
-
-PIPELINE_STACK = "CivicShield-Pipeline"
-
-
-def _ops(*args: str) -> None:
-    run(need_venv(), str(ROOT / "scripts" / "ops.py"), *args)
+    _script("scripts/invoke_endpoint.py", *_extra_args())
 
 
 def task_deploy_pipeline() -> None:
     """Deploy the pipeline stack (IoT, Lambdas, Step Functions, scheduler, SNS)."""
-    need_venv()
-    _cdk("deploy", PIPELINE_STACK, "--require-approval", "never", *_extra_args())
+    _deploy(PIPELINE_STACK)
 
 
 def task_cycle() -> None:
     """Run one prediction cycle now and print its summary."""
-    run(need_venv(), str(ROOT / "scripts" / "run_cycle_once.py"))
+    _script("scripts/run_cycle_once.py")
 
 
 def task_demo_on() -> None:
     """Enable the 15-minute prediction schedule + 5-minute model keep-warm (demo only)."""
-    _ops("demo", "on")
+    _script("scripts/ops.py", "demo", "on")
 
 
 def task_demo_off() -> None:
     """Disable the 15-minute prediction schedule and the model keep-warm."""
-    _ops("demo", "off")
+    _script("scripts/ops.py", "demo", "off")
 
 
 def task_simulate() -> None:
     """Publish simulated sensor readings: simulate <clear|moderate|heavy|cloudburst> [WARD..]."""
-    _ops("simulate", *(_extra_args() or ["cloudburst"]))
+    _script("scripts/ops.py", "simulate", *(_extra_args() or ["cloudburst"]))
 
 
 def task_subscribe() -> None:
     """Subscribe an email address to flood alerts: subscribe you@example.com."""
     if len(_extra_args()) != 1:
         sys.exit("usage: py tasks.py subscribe you@example.com")
-    _ops("subscribe", *_extra_args())
+    _script("scripts/ops.py", "subscribe", *_extra_args())
 
 
 def task_alert_sender() -> None:
     """HTML alert emails via SES: alert-sender you@example.com [https://dashboard-url]."""
     if len(_extra_args()) not in (1, 2):
         sys.exit("usage: py tasks.py alert-sender you@example.com [https://dashboard-url]")
-    _ops("alerts", *_extra_args())
-
-
-API_STACK = "CivicShield-Api"
-WEB_STACK = "CivicShield-Web"
-MONITORING_STACK = "CivicShield-Monitoring"
-# The CloudFront WEB_STACK is opt-in (needs AWS account verification).
-AWS_STACKS = (DATA_STACK, ML_STACK, PIPELINE_STACK, API_STACK, MONITORING_STACK)
-
-
-def _npm() -> str:
-    return tool("npm")  # npm.cmd on Windows
+    _script("scripts/ops.py", "alerts", *_extra_args())
 
 
 def task_api_key() -> None:
     """Create the dashboard demo key in SSM (SecureString) if missing; print it."""
-    run(need_venv(), str(ROOT / "scripts" / "api_key.py"), *_extra_args())
+    _script("scripts/api_key.py", *_extra_args())
 
 
 def task_deploy_api() -> None:
     """Deploy the HTTP API stack; make sure the demo key exists."""
-    need_venv()
-    _cdk("deploy", API_STACK, "--require-approval", "never", *_extra_args())
+    _deploy(API_STACK)
     task_api_key()
 
 
 def task_web_build() -> None:
     """Build the React dashboard into web/dist (npm ci + vite build)."""
-    web = ROOT / "web"
-    npm = _npm()
-    if not (web / "node_modules").is_dir():
-        subprocess.run([npm, "ci", "--no-fund", "--no-audit"], cwd=web, env=ENV, check=True)
-    subprocess.run([npm, "run", "build"], cwd=web, env=ENV, check=True)
+    _npm("run", "build")
 
 
 def task_deploy_web() -> None:
     """CloudFront hosting (needs AWS account verification): build + deploy S3 + CloudFront."""
-    need_venv()
     task_web_build()
     _cdk("deploy", WEB_STACK, "-c", "hosting=cloudfront", "--require-approval", "never",
          *_extra_args())  # fmt: skip
@@ -454,47 +444,41 @@ def task_deploy_web() -> None:
 
 def task_deploy_monitoring() -> None:
     """Deploy the CloudWatch dashboard + alarms."""
-    need_venv()
-    _cdk("deploy", MONITORING_STACK, "--require-approval", "never", *_extra_args())
+    _deploy(MONITORING_STACK)
 
 
 def task_destroy() -> None:
     """DELETE everything (asks to type "destroy"): destroy [--yes] [--bootstrap]."""
-    run(need_venv(), str(ROOT / "scripts" / "destroy.py"), *_extra_args())
+    _script("scripts/destroy.py", *_extra_args())
 
 
 def task_teardown_check() -> None:
     """List any CivicShield resource still present (read-only)."""
-    run(need_venv(), str(ROOT / "scripts" / "teardown_check.py"), check=False)
+    _script("scripts/teardown_check.py", check=False)
 
 
 def task_diagram() -> None:
     """Redraw docs/architecture.png."""
-    run(need_venv(), str(ROOT / "scripts" / "draw_architecture.py"))
+    _script("scripts/draw_architecture.py")
 
 
 def task_build_cells() -> None:
     """Regenerate the dashboard's approximate ward shapes from wards.json."""
-    run(need_venv(), str(ROOT / "scripts" / "build_cells.py"))
+    _script("scripts/build_cells.py")
 
 
 def task_vercel_config() -> None:
     """Write web/vercel.json (static build + /api/* proxy to the deployed HTTP API)."""
-    run(need_venv(), str(ROOT / "scripts" / "vercel_config.py"))
+    _script("scripts/vercel_config.py")
 
 
 def task_web_dev() -> None:
     """Run the dashboard locally (http://localhost:5173) against the deployed API."""
-    aws = tool("aws")
-    domain = run(aws, "cloudformation", "describe-stacks", "--stack-name", API_STACK,
+    domain = run(tool("aws"), "cloudformation", "describe-stacks", "--stack-name", API_STACK,
                  "--query", "Stacks[0].Outputs[?OutputKey=='ApiDomain'].OutputValue",
                  "--output", "text", capture=True)  # fmt: skip
-    web = ROOT / "web"
-    if not (web / "node_modules").is_dir():
-        subprocess.run([_npm(), "ci", "--no-fund", "--no-audit"], cwd=web, env=ENV, check=True)
-    env = {**ENV, "VITE_API_TARGET": f"https://{domain}"}
     print(f"API: https://{domain}  ->  open http://localhost:5173  (Ctrl+C to stop)")
-    subprocess.run([_npm(), "run", "dev"], cwd=web, env=env, check=False)
+    _npm("run", "dev", env={**ENV, "VITE_API_TARGET": f"https://{domain}"}, check=False)
 
 
 def task_url() -> None:
@@ -508,8 +492,6 @@ def task_url() -> None:
 
 def task_deploy() -> None:
     """Deploy all AWS stacks from a fresh clone: data, model, pipeline, API, demo key."""
-    need_venv()
-    task_web_build()
     _cdk("deploy", DATA_STACK, "--require-approval", "never")
     task_seed()
     task_upload_model()
@@ -521,15 +503,14 @@ def task_deploy() -> None:
 
 def task_sim_setup() -> None:
     """Optional laptop simulator: key + CSR, deploy pipeline (issues cert), fetch cert."""
-    py = need_venv()
-    run(py, str(ROOT / "scripts" / "iot_setup.py"), "keys")
+    _script("scripts/iot_setup.py", "keys")
     task_deploy_pipeline()
-    run(py, str(ROOT / "scripts" / "iot_setup.py"), "fetch")
+    _script("scripts/iot_setup.py", "fetch")
 
 
 def task_sim() -> None:
     """Optional laptop MQTT/TLS simulator: sim --scenario cloudburst [--wards ..]."""
-    run(need_venv(), str(ROOT / "simulator" / "sensor_sim.py"), *_extra_args())
+    _script("simulator/sensor_sim.py", *_extra_args())
 
 
 def task_preflight() -> None:

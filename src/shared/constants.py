@@ -70,6 +70,7 @@ LATEST_PREFIX = "LATEST#"  # WardRisk item ward_id="LATEST#<WARD>", ts="LATEST"
 LATEST_SK = "LATEST"
 CYCLE_PK = "CYCLE"  # CycleRuns partition key
 SSM_PREFIX = "/civicshield"
+TAGS = {"project": "civicshield", "env": "demo", "owner": "faisal"}  # on every resource
 
 # S3 key layout inside the data bucket
 S3_STATIC = "static/"

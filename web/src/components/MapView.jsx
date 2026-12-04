@@ -24,6 +24,13 @@ function styleFor(ward, mode, isSelected, avoided) {
   };
 }
 
+// Style callback for the ward cells; reads the latest data from a ref.
+const cellStyle = (state) => (f) => {
+  const s = state.current;
+  const id = f.properties.ward_id;
+  return styleFor(s.wards[id], s.mode, s.selected === id, s.avoided.has(id));
+};
+
 // Danger wards (risk view) and wards with no safe route (access view) pulse.
 function isAlarm(ward, mode) {
   if (!ward?.level) return false;
@@ -70,16 +77,14 @@ export default function MapView({
   // Create the map once.
   useEffect(() => {
     // Quarter-step zoom so the 30 wards fill the frame instead of snapping a whole level out.
-    const m = L.map(el.current, { zoomControl: false, attributionControl: true, minZoom: 10, zoomSnap: 0.25, zoomDelta: 0.5 });
+    const m = L.map(el.current, {
+      zoomControl: false, attributionControl: true, minZoom: 10, zoomSnap: 0.25, zoomDelta: 0.5,
+    });
     L.control.zoom({ position: "bottomleft" }).addTo(m);
     L.tileLayer(OSM, { maxZoom: 18, attribution: OSM_ATTR, className: "tiles-light" }).addTo(m);
 
     cellLayer.current = L.geoJSON(cells, {
-      style: (f) => {
-        const s = state.current;
-        const id = f.properties.ward_id;
-        return styleFor(s.wards[id], s.mode, s.selected === id, s.avoided.has(id));
-      },
+      style: cellStyle(state),
       onEachFeature: (f, layer) => {
         layer.on("click", (e) => {
           if (state.current.pinMode) {
@@ -127,11 +132,7 @@ export default function MapView({
       pinMode,
       avoided: new Set(route?.avoided_wards || []),
     };
-    cellLayer.current?.setStyle((f) => {
-      const s = state.current;
-      const id = f.properties.ward_id;
-      return styleFor(s.wards[id], s.mode, s.selected === id, s.avoided.has(id));
-    });
+    cellLayer.current?.setStyle(cellStyle(state));
     // Leaflet's setStyle ignores className; toggle the alarm class on the paths directly.
     cellLayer.current?.eachLayer((layer) => {
       const ward = state.current.wards[layer.feature.properties.ward_id];

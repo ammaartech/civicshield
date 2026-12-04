@@ -1,5 +1,5 @@
 // Thin client for the CivicShield HTTP API. Same origin in production
-// (CloudFront routes /api/* to API Gateway), proxied by Vite in development.
+// (Vercel rewrites /api/* to API Gateway), proxied by Vite in development.
 
 const BASE = "/api";
 export const KEY_STORE = "civicshield.demoKey";

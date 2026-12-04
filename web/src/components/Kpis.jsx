@@ -1,3 +1,5 @@
+import { shortName } from "../theme.js";
+
 function Kpi({ label, value, unit, tone, detail, delay, title }) {
   return (
     <div className={`kpi kpi--${tone}`} style={{ animationDelay: `${delay}ms` }} title={title}>
@@ -15,7 +17,6 @@ function Kpi({ label, value, unit, tone, detail, delay, title }) {
 }
 
 const ACCESS_TONE = { GOOD: "calm", STRAINED: "amber", CRITICAL: "red", CUT_OFF: "red" };
-const shortName = (h, id) => (h?.name ?? id ?? "").replace(/\s*\(demo\)$/, "");
 
 // ETA card: the planned route (pin or ward) if there is one, else the selected ward.
 function routeEta(route) {
@@ -27,7 +28,7 @@ function routeEta(route) {
   const r = route.route;
   const eta = r.eta_min;
   const tone = eta > 30 ? "red" : eta > 15 ? "amber" : "calm";
-  const detail = `→ ${shortName({ name: r.hospital_name })}${route.rerouted ? " (rerouted)" : ""}`
+  const detail = `→ ${shortName(r.hospital_name)}${route.rerouted ? " (rerouted)" : ""}`
     + (route.normal ? ` · usually ${Math.round(route.normal.eta_min)} min` : "");
   return { label, value: Math.round(eta), unit: "min", tone, detail, title: detail };
 }
@@ -39,13 +40,13 @@ function selectedEta(ward, hospitalsById) {
              detail: "Select a ward on the map" };
   }
   const label = `ETA from ${ward.name}`;
-  const normalName = shortName(hospitalsById[ward.nearest_hospital_normal], ward.nearest_hospital_normal);
+  const normalName = shortName(hospitalsById[ward.nearest_hospital_normal]?.name ?? ward.nearest_hospital_normal);
   const normal = ward.eta_normal_min == null ? "" : `normal ${Math.round(ward.eta_normal_min)} min`;
   if (ward.eta_flood_min == null) {
     return { label, value: "Cut off", unit: "", tone: "red",
              detail: `No safe route now · ${normal}`, title: `Normally ${normalName}, ${normal}` };
   }
-  const nowName = shortName(hospitalsById[ward.nearest_open_hospital], ward.nearest_open_hospital);
+  const nowName = shortName(hospitalsById[ward.nearest_open_hospital]?.name ?? ward.nearest_open_hospital);
   const rerouted = ward.nearest_open_hospital !== ward.nearest_hospital_normal;
   const detail = rerouted
     ? `→ ${nowName} (rerouted) · ${normal} to ${normalName}`

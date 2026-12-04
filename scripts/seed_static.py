@@ -8,13 +8,19 @@ Usage: py tasks.py seed   (runs automatically after `deploy-data`)
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import boto3
 
-STATIC = Path(__file__).resolve().parents[1] / "data" / "static"
-BUCKET_PARAM = "/civicshield/data/bucket-name"
-PREFIX = "static/"
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from shared.constants import S3_STATIC as PREFIX  # noqa: E402
+from shared.constants import SSM_PREFIX  # noqa: E402
+
+STATIC = ROOT / "data" / "static"
+BUCKET_PARAM = f"{SSM_PREFIX}/data/bucket-name"
 
 
 def main() -> None:

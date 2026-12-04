@@ -2,7 +2,9 @@
 
 Library (used by train.py) and CLI: `python ml/evaluate.py` scores the committed
 model (src/shared/model/flood_xgb.json) on a fresh synthetic hold-out set
-generated with a different seed, and redraws docs/img/confusion_matrix.png.
+generated with a different seed, prints the Bayes ceiling (the AUC of the true
+labelling probability, the best any model can reach on this noisy data), and
+redraws docs/img/confusion_matrix.png.
 """
 
 from __future__ import annotations
@@ -84,7 +86,8 @@ def plot_confusion(m: dict[str, float], path: Path = CM_PNG, title: str = "") ->
 def main() -> None:
     sys.path[:0] = [str(ROOT / "ml"), str(ROOT / "src")]
     from generate_dataset import WARDS, generate
-    from shared.constants import MODEL_FILE
+    from shared.constants import FEATURES, MODEL_FILE
+    from shared.physics import true_flood_prob
     from shared.xgb_eval import XGBModel
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -97,7 +100,10 @@ def main() -> None:
     data = generate(wards, args.scenarios, args.seed)
     model = XGBModel.load(MODEL_DIR / MODEL_FILE)
     p = np.array(model.predict(data[:, 1:].tolist()))
-    m = metrics_at(data[:, 0].astype(int), p, meta["threshold"])
+    y = data[:, 0].astype(int)
+    m = metrics_at(y, p, meta["threshold"])
+    truth = [true_flood_prob(**dict(zip(FEATURES, row, strict=True))) for row in data[:, 1:]]
+    m["bayes_auc"] = round(float(roc_auc_score(y, truth)), 4)
     print(json.dumps(m, indent=2))
     print(f"saved {plot_confusion(m)}")
 

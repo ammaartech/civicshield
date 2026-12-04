@@ -8,7 +8,7 @@ table-based with inline styles, because that is what email clients render.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import Any
@@ -53,7 +53,6 @@ class WardNews:
     eta: float | None = None
     normal_hospital: str | None = None
     normal_eta: float | None = None
-    notes: list[str] = field(default_factory=list)
 
 
 def when(cycle_id: str) -> str:

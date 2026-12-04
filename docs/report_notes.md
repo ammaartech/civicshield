@@ -148,13 +148,11 @@ Security and limits:
 
 **Same-origin design, so no CORS.** The dashboard calls the relative path `/api`, and whichever host serves it forwards `/api/*` to API Gateway (Vercel rewrites, CloudFront behaviour, or the Vite dev proxy). With no `Access-Control-Allow-Origin` anywhere, browsers refuse cross-site calls by default. That is stricter than a CORS allow-list.
 
-**Dashboard.** React + Vite + Leaflet, dark ops-console style. OpenStreetMap tiles are darkened with a CSS filter and the OSM attribution is kept.
-- **Map:** wards are drawn as approximate Voronoi cells around the centroids (no official boundaries are in the data) and coloured by flood risk or by hospital access. SEVERE and CUT_OFF wards pulse. Hospitals grey out when offline.
-- **Ward panel:** probability gauge, normal vs flood route with a "rerouted" tag, rain and water level, and a 24 h sparkline.
-- **KPI cards:** high-risk wards, wards more than 30 min from care, hospitals offline, and the selected ward's ETA to its nearest open hospital (now vs normal).
-- **Alert feed** of state changes.
-- **Operator panel:** simulate sensors → run cycle, plus email subscribe.
-- Polls every 30 s. Bundle size: 98 KB of JS gzipped, plus self-hosted Latin fonts.
+**Dashboard.** React + Vite + Leaflet, live at https://civicshield-1.vercel.app. A light "forest & sage" theme: OpenStreetMap tiles in greyscale (attribution kept) so the data carries the colour, flood risk as a water-depth blue scale, hospital access as an amber-to-red alarm scale. On a laptop the whole console fits one screen: the map, the KPI cards and the headline stay in view and only the side column scrolls.
+- **Map:** wards are drawn as approximate Voronoi cells around the centroids (no official boundaries are in the data) and coloured by flood risk or by hospital access. Danger and cut-off wards pulse. Hospitals grey out when offline. A dropped pin (or a clicked ward) gets a route to the nearest open hospital, drawn around flooded wards.
+- **KPI cards:** wards on warning or danger, wards more than 30 min from care, hospitals closed, and the ETA from the selected ward or pin (now vs normal).
+- **Side column, three tabs:** *Ward & route* (probability gauge, normal vs flood route with a "rerouted" tag, rain and water level, 24 h sparkline), *Operator* (one-click Run simulation, Cycle on live weather, email subscribe) and *Alerts* (the feed of state changes).
+- Polls every 30 s. Bundle size: 102 KB of JS gzipped, plus self-hosted Latin fonts.
 
 **Hosting decision.** The plan was a private S3 bucket + CloudFront (OAC). CloudFront refused: *"Your account must be verified before you can add new CloudFront resources"*, an AWS-side restriction on new accounts. Under the project's rule of not working around account restrictions, the dashboard is hosted on Vercel's free tier, which serves the static build and proxies `/api/*` to API Gateway. Every backend component stays on AWS. The CloudFront stack is written and unit-tested, and becomes a one-command switch (`deploy-web`) once AWS verifies the account.
 
@@ -183,7 +181,7 @@ Cost allocation tags (`project/env/owner`) are applied to every resource, but AW
 
 ## Hardening (Phase 5)
 
-- **Tests:** 121 pytest tests with moto (no AWS calls). **95% line coverage** of `src/`, and the test task fails below 80%. They cover thresholds, features, Dijkstra, alert state changes, every Lambda handler, every API route (including validation and the demo-key guard), stack properties, and model parity with the fallback evaluator.
+- **Tests:** 142 pytest tests with moto (no AWS calls). **95% line coverage** of `src/`, and the test task fails below 80%. They cover thresholds, features, Dijkstra, alert state changes, every Lambda handler, every API route (including validation and the demo-key guard), stack properties, and model parity with the fallback evaluator.
 - **cdk-nag (AwsSolutions):** runs on every synth. The first run produced 47 findings in 8 rule types. None was a real hole; each is suppressed with a written reason in `infra/stacks/nag.py`. Examples: the only `*` IAM resources are actions AWS allows only on `*`; X-Ray is off by design; PITR isn't needed for regenerated data. A test fails on any new finding.
 - **Monitoring:** CloudWatch dashboard *CivicShield* covering cycles, model latency and cold starts, SageMaker invocations, flood impact, IoT ingest, API and Lambda errors and duration. Two alarms email the alert topic: *cycle failed* and *model fallback used*.
 - **Right-sizing:** CloudWatch Logs Insights over every function's `REPORT` lines showed peak memory of 91–107 MB of 256 MB and warm durations of 0.2–1.4 s, mostly network I/O. Dropping to 128 MB would leave only about 20% headroom and halve the CPU, for a saving of fractions of a cent inside the free tier, so 256 MB stays.

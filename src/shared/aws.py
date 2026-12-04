@@ -11,6 +11,8 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
+from .constants import S3_STATIC
+
 # max_pool_connections: build_features reads 30 sensor files on 30 threads; boto3's
 # default pool of 10 connections would make two thirds of them wait.
 RETRY_CONFIG = Config(
@@ -60,7 +62,7 @@ _static_cache: dict[str, Any] = {}
 def static_doc(bucket: str, name: str) -> Any:
     """static/<name> from S3, cached for the life of the container."""
     if name not in _static_cache:
-        _static_cache[name] = get_json(bucket, f"static/{name}")
+        _static_cache[name] = get_json(bucket, f"{S3_STATIC}{name}")
     return _static_cache[name]
 
 

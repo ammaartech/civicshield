@@ -5,9 +5,11 @@ from __future__ import annotations
 from aws_cdk import Tags
 from constructs import IConstruct
 
+from shared.constants import SSM_PREFIX, TAGS
+
+__all__ = ["REGION", "SSM_PREFIX", "TAGS", "apply_tags", "data_bucket_name"]
+
 REGION = "ap-south-1"
-TAGS = {"project": "civicshield", "env": "demo", "owner": "faisal"}
-SSM_PREFIX = "/civicshield"
 
 
 def data_bucket_name(account: str) -> str:

@@ -19,13 +19,17 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
 import boto3
 
-PREFIX = "/civicshield/pipeline/"
-ALERTS_PREFIX = "/civicshield/alerts/"
-TAGS = [{"Key": k, "Value": v} for k, v in
-        {"project": "civicshield", "env": "demo", "owner": "faisal"}.items()]  # fmt: skip
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from shared.constants import SSM_PREFIX, TAGS  # noqa: E402
+
+PREFIX = f"{SSM_PREFIX}/pipeline/"
+ALERTS_PREFIX = f"{SSM_PREFIX}/alerts/"
+TAG_LIST = [{"Key": k, "Value": v} for k, v in TAGS.items()]
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -85,7 +89,7 @@ def _verify(email: str) -> None:
         sys.exit(f"not an email address: {email!r}")
     ses = boto3.client("sesv2")
     try:
-        ses.create_email_identity(EmailIdentity=email, Tags=TAGS)
+        ses.create_email_identity(EmailIdentity=email, Tags=TAG_LIST)
         print(f"SES is emailing {email} a verification link (from Amazon Web Services).")
     except ses.exceptions.AlreadyExistsException:
         status = ses.get_email_identity(EmailIdentity=email)["VerificationStatus"]

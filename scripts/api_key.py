@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import secrets
 import sys
+from pathlib import Path
 
 import boto3
 
-NAME = "/civicshield/api/demo-key"
-TAGS = [{"Key": k, "Value": v} for k, v in
-        {"project": "civicshield", "env": "demo", "owner": "faisal"}.items()]  # fmt: skip
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from shared.constants import SSM_PREFIX, TAGS  # noqa: E402
+
+NAME = f"{SSM_PREFIX}/api/demo-key"
+TAG_LIST = [{"Key": k, "Value": v} for k, v in TAGS.items()]
 
 
 def main() -> None:
@@ -33,9 +37,11 @@ def main() -> None:
     if rotate:
         ssm.put_parameter(Name=NAME, Value=value, Type="SecureString", Overwrite=True)
     else:
-        ssm.put_parameter(Name=NAME, Value=value, Type="SecureString", Tier="Standard", Tags=TAGS)
+        ssm.put_parameter(
+            Name=NAME, Value=value, Type="SecureString", Tier="Standard", Tags=TAG_LIST
+        )
     print(f"demo key ({NAME}): {value}")
-    print("Type it into the dashboard's Operator panel. The API caches it for up to 5 min.")
+    print("Type it into the dashboard's Operator tab. The API caches it for up to 5 min.")
 
 
 if __name__ == "__main__":

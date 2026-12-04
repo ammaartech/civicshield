@@ -9,6 +9,8 @@ Every 15 minutes (or on demand) CivicShield gathers rainfall and simulated ward 
 
 It runs entirely on serverless AWS in `ap-south-1`, costs **$0 when idle**, and is fully reproducible (`make deploy`) and destroyable (`make destroy`).
 
+**Live dashboard: https://civicshield-1.vercel.app**
+
 ![Architecture](docs/architecture.png)
 
 > Synthetic, academic demo: the model is trained on physics-inspired synthetic data and the hospitals are fictional. It is not an official warning system. See `docs/report_notes.md`.
@@ -30,7 +32,7 @@ It runs entirely on serverless AWS in `ap-south-1`, costs **$0 when idle**, and 
 | Compute | **Lambda arm64**, 256 MB (measured peak 91–107 MB) | EC2, ECS/EKS, load balancers | Graviton is ~20% cheaper per GB-second. Everything here is event-driven. |
 | Config & secrets | **SSM Parameter Store** (Standard tier) | Secrets Manager | Standard parameters are free. Secrets Manager is USD 0.40 per secret per month. |
 | Observability | **CloudWatch** logs (7-day retention everywhere), 1 dashboard, 2 alarms | X-Ray, long log retention | Retention bounds log storage. 3 dashboards and 10 alarms are free. Powertools EMF metrics need no PutMetricData calls. |
-| Dashboard hosting | **Vercel** (static build, proxies `/api/*` to the HTTP API). CloudFront + private S3 is written, waiting on account verification | n/a | CloudFront needs AWS account verification on this new account (see *Dashboard hosting*). |
+| Dashboard hosting | **Vercel** free tier (static build, proxies `/api/*` to the HTTP API). CloudFront + private S3 is written and opt-in | n/a | CloudFront needs AWS account verification on this new account (see *Dashboard hosting*). |
 
 Measured cost so far: Cost Explorer shows **under USD 0.01** for everything except an unrelated, since-deleted Aurora cluster (~USD 0.73). Billing data lags up to 24 h, so re-check with `make cost`.
 
@@ -40,9 +42,9 @@ make setup                       # Windows: py tasks.py setup   (venv + deps + s
 make preflight                   # identity, budget, CDK bootstrap, tools
 make deploy                      # every AWS stack + static data + model upload + demo key
 make subscribe ARGS=you@example.com   # then click the confirmation email
-make web-dev                     # dashboard on http://localhost:5173 (live data)
 make demo-on                     # optional: 15-minute schedule (turn off with demo-off)
 ```
+The dashboard is live at https://civicshield-1.vercel.app and redeploys on every push to `main`. To run it locally against the live API: `make web-dev` (http://localhost:5173).
 Run a scenario from the terminal: `make simulate ARGS=cloudburst && make cycle`. The live demo walkthrough is in [docs/demo_script.md](docs/demo_script.md).
 
 ## Teardown
@@ -62,6 +64,7 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | list tasks | `py tasks.py` | `make` |
 | create `.venv` + install deps | `py tasks.py setup` | `make setup` |
 | read-only AWS checks | `py tasks.py preflight` | `make preflight` |
+| one-time CDK bootstrap (already done for this account) | `py tasks.py bootstrap` | `make bootstrap` |
 | tests | `py tasks.py test` | `make test` |
 | lint / auto-format | `py tasks.py lint` / `py tasks.py fmt` | `make lint` / `make fmt` |
 | month-to-date cost | `py tasks.py cost` | `make cost` |
@@ -72,7 +75,7 @@ Works on **Windows, macOS and Linux**. Every task lives in `tasks.py` (standard 
 | deploy data stack + seed static data | `py tasks.py deploy-data` | `make deploy-data` |
 | re-upload static data only | `py tasks.py seed` | `make seed` |
 | generate data + train the model locally | `py tasks.py train` | `make train` |
-| score the committed model on a fresh hold-out set | `py tasks.py evaluate` | `make evaluate` |
+| score the committed model on a fresh hold-out set (and print the Bayes ceiling) | `py tasks.py evaluate` | `make evaluate` |
 | SageMaker training job (quota-checked, dry run unless `--yes`) | `py tasks.py train-sagemaker` | `make train-sagemaker` |
 | upload `model.tar.gz` to S3 (idempotent) | `py tasks.py upload-model` | `make upload-model` |
 | upload model + deploy the serverless endpoint | `py tasks.py deploy-ml` | `make deploy-ml` |
@@ -138,24 +141,32 @@ py tasks.py preflight    # macOS/Linux: make preflight
 - Line endings are normalised by `.gitattributes`, so it does not matter what `core.autocrlf` is set to.
 - In VS Code, pick `.venv\Scripts\python.exe` as the interpreter.
 
-## Dashboard hosting
-The dashboard (`web/`, React + Vite + Leaflet) is a static site. It calls the API at the relative path `/api`, so the page and the API always share one origin. There is no CORS configuration at all, and the demo key travels only in a request header (`x-demo-key`), never in the JS bundle.
+## Dashboard
+The dashboard (`web/`, React + Vite + Leaflet) is a static site, live at **https://civicshield-1.vercel.app**.
 
-- **Vercel (current).** `web/vercel.json` tells Vercel to build `web/` and to proxy `/api/*` to the HTTP API in ap-south-1. One-time setup: at vercel.com/new, import the GitHub repo and set **Root Directory = `web`**. After that, every push to `main` redeploys. If the API stack is ever recreated (new API id), run `py tasks.py vercel-config` and commit.
-- **CloudFront (all-AWS, written but not deployed).** `infra/stacks/web_stack.py` hosts it from a private S3 bucket behind CloudFront with Origin Access Control, and routes `/api/*` to the API. New AWS accounts must be verified by AWS Support before they can create CloudFront distributions, and this account is not yet. After verification: `py tasks.py deploy-web`.
+On a laptop or desktop it fits one screen: the headline, four KPI cards and the map stay in view, and only the side column scrolls. The side column has three tabs:
+- **Ward & route**: click a ward (or drop a pin) for its flood chance, normal vs flood-time ETA, the recommended hospital and a 24 h history. The route to care is drawn on the map around flooded wards.
+- **Operator**: demo controls (Run simulation, Cycle on live weather) behind the demo key (`py tasks.py api-key`), and email sign-up for alerts. Amazon SES sends a verification link first; the account is in the SES sandbox, so only verified addresses receive mail.
+- **Alerts**: the feed of state changes. Clicking one opens that ward.
+
+The map toggles between **Flood risk** and **Hospital access**, and hospitals grey out when their ward floods. Data refreshes every 30 s. On phones the layout stacks vertically.
+
+### Hosting
+The dashboard calls the API at the relative path `/api`, so the page and the API always share one origin. There is no CORS configuration at all, and the demo key travels only in a request header (`x-demo-key`), never in the JS bundle.
+
+- **Vercel (live).** `web/vercel.json` tells Vercel how to build `web/` and proxies `/api/*` to the HTTP API in ap-south-1. Every push to `main` redeploys. To set it up again (e.g. in another Vercel account): at vercel.com/new, import the GitHub repo and choose **Import single project** on the `web` (Vite) app, so **Root Directory = `web`**. Ignore Vercel's "Services" suggestion: the Python at the repo root is AWS code, not a Vercel app. No environment variables are needed. If the API stack is ever recreated (new API id), run `py tasks.py vercel-config` and commit.
+- **CloudFront (all-AWS, opt-in).** `infra/stacks/web_stack.py` hosts it from a private S3 bucket behind CloudFront with Origin Access Control, and routes `/api/*` to the API. New AWS accounts must be verified by AWS Support before they can create CloudFront distributions, and this account is not yet. After verification: `py tasks.py deploy-web`.
 - **Local.** `py tasks.py web-dev` serves the dashboard at http://localhost:5173, proxying `/api` to the deployed API.
-
-The Operator panel (Simulate sensors / Run cycle now) asks for the demo key once: get it with `py tasks.py api-key`. Anyone can subscribe an email to alerts; Amazon SES sends a verification link first (the account is in the SES sandbox, so only verified addresses receive mail).
 
 ## Simulated sensors (no hardware)
 There are no physical sensors. Two software stand-ins publish the same readings (water level, rain-gauge totals, drain blockage) to the IoT topic `civicshield/sensors/<WARD>`:
-- **Cloud publisher** (`simulate` task, and the dashboard's "Simulate scenario" button): a Lambda publishes to IoT Core. Nothing to set up.
+- **Cloud publisher** (`simulate` task, and the dashboard's **Run simulation** button): a Lambda publishes to IoT Core. Nothing to set up.
 - **Laptop device** (`sim` task, optional): a real MQTT client using mutual TLS on port 8883 with the thing's X.509 certificate. `sim-setup` creates the private key locally (gitignored, never uploaded) and a CSR (`simulator/device.csr`, public, committed). The pipeline stack issues the certificate from that CSR, so the certificate stays under IaC. Other teammates can use the cloud publisher, or run `sim-setup` themselves.
 
 Scenarios: `clear`, `moderate`, `heavy`, `cloudburst`. A cloudburst is local: by default it hits the south-east cell (Bellandur, Varthur, HSR, Koramangala, BTM, Marathahalli, Sarjapur Road, Mahadevapura), and the rest of the city gets moderate rain. Readings older than 30 minutes are ignored, so send `clear` to reset the map.
 
 ## Quality
-- `make test`: pytest + moto (no AWS calls), **121 tests, 95% coverage** of `src/`, with an 80% floor enforced.
+- `make test`: pytest + moto (no AWS calls), **142 tests, 95% coverage** of `src/`, with an 80% floor enforced.
 - `make lint`: ruff + black.
 - `make synth`: CDK synth with **cdk-nag (AwsSolutions)** on every stack. Every remaining finding has a written reason in `infra/stacks/nag.py`, and a test fails on any new one.
 - Least-privilege IAM: one role per function, scoped to exact ARNs. The only `*` resources are actions AWS requires on `*` (documented in `nag.py`).

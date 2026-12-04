@@ -80,8 +80,4 @@ def flood_weighted_minutes(
     if not pieces or total == 0:
         return seconds / 60.0, []
     minutes = sum(seconds / 60.0 * km / total * factor.get(w, 1.0) for km, w in pieces)
-    order: list[str] = []
-    for _, w in pieces:
-        if not order or order[-1] != w:
-            order.append(w)
-    return minutes, list(dict.fromkeys(order))
+    return minutes, list(dict.fromkeys(w for _, w in pieces))

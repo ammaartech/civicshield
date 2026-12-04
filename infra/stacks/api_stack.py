@@ -5,8 +5,9 @@ Cost notes
   in ap-south-1), lower latency, and enough features (throttling, Lambda proxy).
 - One Lambda for all routes: one cold start to warm, one log group, one role.
 - Throttling on the $default stage: 10 rps burst, 5 rps steady (CLAUDE.md 7).
-- No CORS: browsers reach the API through CloudFront under /api/* on the same
-  origin as the dashboard, so cross-origin calls are simply refused.
+- No CORS: browsers reach the API through the dashboard host's /api/* proxy
+  (Vercel, or CloudFront with the opt-in web stack), on the same origin as the
+  dashboard, so cross-origin calls are simply refused.
 
 The pipeline's resources are referenced by their fixed names (no cross-stack
 exports), so stacks can be updated independently.
@@ -122,7 +123,7 @@ class ApiStack(Stack):
             self,
             "HttpApi",
             api_name="civicshield-api",
-            description="CivicShield dashboard API (served via CloudFront /api/*)",
+            description="CivicShield dashboard API (served via the dashboard host's /api/* proxy)",
             create_default_stage=False,
         )
         access_logs = logs.LogGroup(

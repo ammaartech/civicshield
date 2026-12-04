@@ -56,6 +56,9 @@ export const ACCESS_HINT = {
 export const accessForEta = (m) =>
   m === null || m === undefined ? "CUT_OFF" : m <= 15 ? "GOOD" : m <= 30 ? "STRAINED" : "CRITICAL";
 
+// Hospital names carry a "(demo)" suffix; drop it where space is tight.
+export const shortName = (name) => (name ?? "").replace(/\s*\(demo\)$/, "");
+
 export const fmtMin = (m) => (m === null || m === undefined ? "—" : `${Math.round(m)} min`);
 export const fmtPct = (p) => (p === null || p === undefined ? "—" : `${Math.round(p * 100)}%`);
 

@@ -118,10 +118,6 @@ class MlStack(Stack):
             endpoint_config_name=config.attr_endpoint_config_name,
         )
         endpoint.node.add_dependency(log_group)
-        self.endpoint_name = ENDPOINT_NAME
-        self.endpoint_arn = (
-            f"arn:aws:sagemaker:{self.region}:{self.account}:endpoint/{ENDPOINT_NAME}"
-        )
 
         # ---------------------------------------------------------- training role
         # Used only by ml/launch_training_job.py, which refuses to launch while the

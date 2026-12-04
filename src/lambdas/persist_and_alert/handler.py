@@ -29,6 +29,7 @@ from shared.constants import (
     CYCLE_PK,
     LATEST_PREFIX,
     LATEST_SK,
+    LEVELS,
     TTL_DAYS,
     level_for,
 )
@@ -131,7 +132,7 @@ def summary(
     levels = [w["level"] for w in current.values()]
     etas = [w["eta_flood_min"] for w in current.values() if w["eta_flood_min"] is not None]
     return {
-        "wards_by_level": {lv: levels.count(lv) for lv in ("LOW", "MEDIUM", "HIGH", "SEVERE")},
+        "wards_by_level": {lv: levels.count(lv) for lv in LEVELS},
         "high_risk_wards": sum(lv in ("HIGH", "SEVERE") for lv in levels),
         "wards_over_30_min": sum(w["access"] in ("CRITICAL", "CUT_OFF") for w in current.values()),
         "wards_cut_off": sum(w["access"] == "CUT_OFF" for w in current.values()),

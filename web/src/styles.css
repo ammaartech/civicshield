@@ -1,6 +1,5 @@
-/* CivicShield dashboard. Layout language after zel.agency (DESIGN.md): one accent on
-   a soft paper, regular-weight grotesk set large and tight, 20px rounded frames,
-   54px pill controls with a direction-aware accent fill. Palette: forest & sage. */
+/* CivicShield dashboard. One accent on a soft paper, a regular-weight grotesk,
+   20px rounded frames and pill controls. Palette: forest & sage. */
 :root {
   /* Forest & sage: soft sage paper, deep forest-green accent, near-black ink. */
   --paper: #f1f3ee;

@@ -206,7 +206,6 @@ class PipelineStack(Stack):
             ),
         )
 
-        self.simulate_fn = simulate
         for name, value in {
             "pipeline/warm-schedule-name": WARM_SCHEDULE_NAME,
             "pipeline/state-machine-arn": self.state_machine.state_machine_arn,
